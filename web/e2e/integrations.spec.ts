@@ -332,18 +332,30 @@ for (const mobile of [false, true]) {
     const holiday = page.getByRole('combobox', { name: 'Holiday project' });
     const vacation = page.getByRole('combobox', { name: 'PTO project' });
     const sick = page.getByRole('combobox', { name: 'Sick project' });
+    const open = async (box: typeof holiday) => {
+      await box.press('ArrowDown');
+      await expect(box).toHaveAttribute('aria-expanded', 'true');
+      const listbox = await box.getAttribute('aria-controls');
+      return page.getByRole('listbox').and(page.locator(`[id="${listbox}"]`));
+    };
     // Found by typing, as a workspace can have many projects.
     const choose = async (box: typeof holiday, typed: string, name: string) => {
+      const options = await open(box);
       await box.fill(typed);
-      await page.getByRole('option', { name, exact: true }).click();
+      await options.getByRole('option', { name, exact: true }).click();
       await expect(box).toHaveValue(name);
+      await expect(box).toHaveAttribute('aria-expanded', 'false');
     };
     await choose(holiday, 'holiday', 'Company holiday');
     await choose(vacation, 'vac', 'Vacation');
     // A project fills one role at a time.
-    await sick.click();
-    await expect(page.getByRole('option', { name: 'Vacation', exact: true })).toHaveAttribute('aria-disabled', 'true');
-    await page.keyboard.press('Escape');
+    const sickOptions = await open(sick);
+    await expect(sickOptions.getByRole('option', { name: 'Vacation', exact: true })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await sick.press('Escape');
+    await expect(sick).toHaveAttribute('aria-expanded', 'false');
     await choose(sick, 'sick', 'Sick');
     const device = mobile ? 'mobile' : 'desktop';
     await sick.scrollIntoViewIfNeeded();
