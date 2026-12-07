@@ -569,7 +569,7 @@
             "type": "string"
           },
           "hours": {
-            "description": "The hours the exception is about: the entry's length, the overtime, or the pending time off.",
+            "description": "The hours the exception is about: the entry's length, the pending time off, or how far short of the expected hours the period fell.",
             "format": "double",
             "type": "number"
           },
@@ -581,7 +581,8 @@
               "awaiting_approval",
               "rejected",
               "time_off_pending",
-              "no_time"
+              "no_time",
+              "short_hours"
             ],
             "type": "string"
           },
@@ -1261,6 +1262,11 @@
               "null"
             ]
           },
+          "expectedHours": {
+            "description": "Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected.",
+            "format": "double",
+            "type": "number"
+          },
           "holiday": {
             "description": "Paid company holiday hours.",
             "format": "double",
@@ -1297,6 +1303,11 @@
             "format": "double",
             "type": "number"
           },
+          "shortHours": {
+            "description": "How far the period fell short of the expected hours, counting time worked and every kind of time off, pending included. Only for a period that has ended, and only past half an hour; otherwise 0.",
+            "format": "double",
+            "type": "number"
+          },
           "sick": {
             "description": "Hours of time off paid as sick time, approved or needing no approval.",
             "format": "double",
@@ -1330,7 +1341,9 @@
           "unpaidTimeOff",
           "separateTimeOff",
           "pendingTimeOff",
-          "running"
+          "running",
+          "expectedHours",
+          "shortHours"
         ],
         "type": "object"
       },
@@ -1400,6 +1413,11 @@
               "null"
             ]
           },
+          "expectedHours": {
+            "description": "Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected.",
+            "format": "double",
+            "type": "number"
+          },
           "holiday": {
             "description": "Paid company holiday hours.",
             "format": "double",
@@ -1429,6 +1447,11 @@
           },
           "separateTimeOff": {
             "description": "Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick.",
+            "format": "double",
+            "type": "number"
+          },
+          "shortHours": {
+            "description": "How far the period fell short of the expected hours, counting time worked and every kind of time off, pending included. Only for a period that has ended, and only past half an hour; otherwise 0.",
             "format": "double",
             "type": "number"
           },
@@ -1464,7 +1487,9 @@
           "unpaidTimeOff",
           "separateTimeOff",
           "pendingTimeOff",
-          "running"
+          "running",
+          "expectedHours",
+          "shortHours"
         ],
         "type": "object"
       },
@@ -1496,6 +1521,19 @@
           },
           "email": {
             "type": "string"
+          },
+          "expectedWeeklyHours": {
+            "description": "Hours a week they're expected to account for, worked or off. 0 expects none.",
+            "format": "double",
+            "type": "number"
+          },
+          "expectedWeeklyHoursOverride": {
+            "description": "Set for this person; null follows the workspace's expected hours.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "holidayPay": {
             "description": "They are paid for company holidays.",
@@ -1591,7 +1629,9 @@
           "holidayPayOverride",
           "timeOffPay",
           "timeOffPayOverride",
-          "startDate"
+          "startDate",
+          "expectedWeeklyHours",
+          "expectedWeeklyHoursOverride"
         ],
         "type": "object"
       },
@@ -1610,6 +1650,16 @@
           "active": {
             "description": "Inactive people are left out of payroll reports and exceptions.",
             "type": "boolean"
+          },
+          "expectedWeeklyHours": {
+            "description": "Hours a week they're expected to account for, worked or off; 0 expects none. Absent or null follows the workspace's setting.",
+            "format": "double",
+            "maximum": 168,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "holidayPay": {
             "description": "Whether they are paid for company holidays. Absent or null follows the workspace's setting.",
@@ -2090,6 +2140,13 @@
             "format": "date",
             "type": "string"
           },
+          "expectedWeeklyHours": {
+            "description": "Hours a week people are expected to account for, worked or off, unless set otherwise for them. A pay period that ended more than half an hour short of them is flagged. 0 turns this off.",
+            "format": "double",
+            "maximum": 168,
+            "minimum": 0,
+            "type": "number"
+          },
           "holidayPay": {
             "description": "People are paid for company holidays, unless set otherwise for them.",
             "type": "boolean"
@@ -2163,6 +2220,7 @@
           "cycleAnchor",
           "weekStart",
           "overtimeWeeklyHours",
+          "expectedWeeklyHours",
           "submitTimesheets",
           "holidayPay",
           "timeOffPay",

@@ -22,9 +22,10 @@ const PLANNED = ['off', 'today', 'year'] as const satisfies readonly Settings['p
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6].map((i) => dayToDate(`2023-01-0${i + 1}`));
 
 /** The form's values: the settings, with numbers as typed so a field can be empty mid-edit. */
-interface Draft extends Omit<Settings, '$schema' | 'overtimeWeeklyHours' | 'longEntryHours'> {
+interface Draft extends Omit<Settings, '$schema' | 'overtimeWeeklyHours' | 'longEntryHours' | 'expectedWeeklyHours'> {
   overtime: string;
   longEntry: string;
+  expected: string;
 }
 
 function toDraft(s: Settings): Draft {
@@ -43,6 +44,7 @@ function toDraft(s: Settings): Draft {
     plannedTime: s.plannedTime,
     overtime: String(s.overtimeWeeklyHours),
     longEntry: String(s.longEntryHours),
+    expected: String(s.expectedWeeklyHours),
   };
 }
 
@@ -66,6 +68,7 @@ export function PayrollSettings() {
   const anchorValid = isDay(draft.cycleAnchor);
   const overtime = Number.parseFloat(draft.overtime);
   const longEntry = Number.parseFloat(draft.longEntry);
+  const expected = Number.parseFloat(draft.expected);
   const next: Settings = {
     timezone: draft.timezone,
     payCycle: draft.payCycle,
@@ -73,6 +76,7 @@ export function PayrollSettings() {
     cycleAnchor: anchored ? draft.cycleAnchor : settings.cycleAnchor,
     weekStart: draft.weekStart,
     overtimeWeeklyHours: overtime,
+    expectedWeeklyHours: expected,
     submitTimesheets: draft.submitTimesheets,
     holidayPay: draft.holidayPay,
     timeOffPay: draft.timeOffPay,
@@ -88,6 +92,9 @@ export function PayrollSettings() {
     Number.isFinite(overtime) &&
     overtime >= 0 &&
     overtime <= 168 &&
+    Number.isFinite(expected) &&
+    expected >= 0 &&
+    expected <= 168 &&
     Number.isFinite(longEntry) &&
     longEntry > 0 &&
     longEntry <= 24;
@@ -97,6 +104,7 @@ export function PayrollSettings() {
     next.timezone !== settings.timezone ||
     next.weekStart !== settings.weekStart ||
     next.overtimeWeeklyHours !== settings.overtimeWeeklyHours ||
+    next.expectedWeeklyHours !== settings.expectedWeeklyHours ||
     next.submitTimesheets !== settings.submitTimesheets ||
     next.holidayPay !== settings.holidayPay ||
     next.timeOffPay !== settings.timeOffPay ||
@@ -196,6 +204,19 @@ export function PayrollSettings() {
                 className={`${controlClass} tabular`}
                 value={draft.overtime}
                 onChange={(e) => set('overtime', e.target.value)}
+              />
+            </Field>
+            <Field label={t('expected.label')} hint={t('expected.hint')}>
+              <input
+                type="number"
+                required
+                min={0}
+                max={168}
+                step="any"
+                inputMode="decimal"
+                className={`${controlClass} tabular`}
+                value={draft.expected}
+                onChange={(e) => set('expected', e.target.value)}
               />
             </Field>
           </div>

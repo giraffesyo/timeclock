@@ -62,7 +62,8 @@
       "awaiting_approval": "Awaiting approval",
       "rejected": "Sent back",
       "time_off_pending": "Time off pending",
-      "no_time": "No time"
+      "no_time": "No time",
+      "short_hours": "Short of expected"
     },
     "severity": {
       "blocking": "Settle before payroll",
@@ -75,7 +76,8 @@
       "awaiting_approval": "The timesheet is submitted and waiting for approval.",
       "rejected": "The timesheet was sent back and hasn't been resubmitted.",
       "time_off_pending": "{hours} h of time off is waiting for a decision.",
-      "no_time": "Nothing was recorded in this period."
+      "no_time": "Nothing was recorded in this period.",
+      "short_hours": "The period ended {hours} h short of the hours expected, counting time worked and time off."
     },
     "action": {
       "clock_running": "Stop the clock and correct the entry. Running time isn't counted.",
@@ -84,7 +86,8 @@
       "awaiting_approval": "Approve it or send it back.",
       "rejected": "Ask them to fix it and submit again.",
       "time_off_pending": "Approve or reject the request.",
-      "no_time": "Confirm they had no hours, or ask them to record their time."
+      "no_time": "Confirm they had no hours, or ask them to record their time.",
+      "short_hours": "Check for time they didn’t record, or time off they didn’t request."
     },
     "severityHint": {
       "blocking": "Payroll would be wrong or incomplete until this is settled.",

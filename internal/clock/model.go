@@ -13,6 +13,7 @@ type Settings struct {
 	CycleAnchor         Date        `json:"cycleAnchor" format:"date" doc:"The first day of some weekly or biweekly pay period."`
 	WeekStart           int         `json:"weekStart" minimum:"0" maximum:"6" doc:"The day the workweek starts, for overtime: 0 is Sunday."`
 	OvertimeWeeklyHours float64     `json:"overtimeWeeklyHours" minimum:"0" maximum:"168" doc:"Hours in a workweek beyond which time is overtime. 0 turns overtime off."`
+	ExpectedWeeklyHours float64     `json:"expectedWeeklyHours" minimum:"0" maximum:"168" doc:"Hours a week people are expected to account for, worked or off, unless set otherwise for them. A pay period that ended more than half an hour short of them is flagged. 0 turns this off."`
 	SubmitTimesheets    bool        `json:"submitTimesheets" doc:"People submit a timesheet each pay period, unless set otherwise for them. Someone who doesn't tracks time for reports only, and is left out of payroll."`
 	HolidayPay          bool        `json:"holidayPay" doc:"People are paid for company holidays, unless set otherwise for them."`
 	TimeOffPay          bool        `json:"timeOffPay" doc:"The time off people record is paid, as vacation (PTO) or sick time, unless set otherwise for them. Without it, time off is tracked but not paid."`
@@ -97,6 +98,10 @@ type Person struct {
 	TimeOffPayOverride *bool `json:"timeOffPayOverride" nullable:"true" doc:"Set for this person; null follows the workspace's time off pay."`
 	// StartDate is their first day, when known.
 	StartDate *Date `json:"startDate" nullable:"true" format:"date" doc:"Their first day. Company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Null when not set."`
+	// ExpectedWeeklyHours is what applies: their own, or else the workspace's.
+	ExpectedWeeklyHours float64 `json:"expectedWeeklyHours" doc:"Hours a week they're expected to account for, worked or off. 0 expects none."`
+	// ExpectedWeeklyHoursOverride is their own; nil follows the workspace.
+	ExpectedWeeklyHoursOverride *float64 `json:"expectedWeeklyHoursOverride" nullable:"true" doc:"Set for this person; null follows the workspace's expected hours."`
 }
 
 // Started reports whether d is on or after the person's first day. Someone
@@ -256,6 +261,10 @@ type PeriodSummary struct {
 	PendingTimeOff float64    `json:"pendingTimeOff"`
 	Running        bool       `json:"running" doc:"A clock is running; its time isn't counted until it stops."`
 	Timesheet      *Timesheet `json:"timesheet,omitempty" doc:"Absent until the person submits."`
+	// ExpectedHours is what they're expected to account for in the period.
+	ExpectedHours float64 `json:"expectedHours" doc:"Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected."`
+	// ShortHours is how far an ended period fell short of ExpectedHours.
+	ShortHours float64 `json:"shortHours" doc:"How far the period fell short of the expected hours, counting time worked and every kind of time off, pending included. Only for a period that has ended, and only past half an hour; otherwise 0."`
 }
 
 // The kinds of exception.
@@ -267,17 +276,18 @@ const (
 	ExceptionRejected         = "rejected"          // a timesheet was sent back and not resubmitted
 	ExceptionTimeOffPending   = "time_off_pending"  // time off in the period is undecided
 	ExceptionNoTime           = "no_time"           // the period ended with nothing recorded
+	ExceptionShortHours       = "short_hours"       // the period ended short of the expected hours
 )
 
 // Exception is something in a pay period that payroll should look at before
 // paying from it.
 type Exception struct {
-	Kind       string     `json:"kind" enum:"clock_running,long_entry,not_submitted,awaiting_approval,rejected,time_off_pending,no_time"`
+	Kind       string     `json:"kind" enum:"clock_running,long_entry,not_submitted,awaiting_approval,rejected,time_off_pending,no_time,short_hours"`
 	PersonID   string     `json:"personId"`
 	PersonName string     `json:"personName"`
 	Day        *Date      `json:"day,omitempty" format:"date"`
 	EntryID    *uuid.UUID `json:"entryId,omitempty"`
-	Hours      float64    `json:"hours,omitempty" doc:"The hours the exception is about: the entry's length, the overtime, or the pending time off."`
+	Hours      float64    `json:"hours,omitempty" doc:"The hours the exception is about: the entry's length, the pending time off, or how far short of the expected hours the period fell."`
 }
 
 // Activity is what one person is doing now and how much they have tracked.

@@ -171,6 +171,16 @@ function PersonRow({
     startDate: person.startDate
       ? format.dateTime(dayToDate(person.startDate), { month: 'short', day: 'numeric', year: 'numeric' })
       : t('notSet'),
+    expectedHours: (
+      <>
+        {person.expectedWeeklyHours > 0
+          ? t('expectedHoursValue', { hours: person.expectedWeeklyHours })
+          : t('expectedHoursNone')}
+        {person.expectedWeeklyHoursOverride == null && (
+          <span className="text-muted-foreground"> · {t('byDefault')}</span>
+        )}
+      </>
+    ),
     payrollId: person.payrollId || t('notSet'),
     active: person.active ? t('active') : t('inactive'),
   };
@@ -232,6 +242,7 @@ export function People() {
       { key: 'holidayPay', label: t('columns.holidayPay'), priority: 'low', defaultHidden: true },
       { key: 'timeOffPay', label: t('columns.timeOffPay'), priority: 'low', defaultHidden: true },
       { key: 'startDate', label: t('columns.startDate'), priority: 'low', defaultHidden: true },
+      { key: 'expectedHours', label: t('columns.expectedHours'), priority: 'low', defaultHidden: true },
       { key: 'payrollId', label: t('columns.payrollId'), priority: 'low' },
       { key: 'active', label: t('columns.active'), priority: 'medium' },
     ],
@@ -293,6 +304,7 @@ export function People() {
         holidayPay: p.holidayPayOverride,
         timeOffPay: p.timeOffPayOverride,
         startDate: p.startDate,
+        expectedWeeklyHours: p.expectedWeeklyHoursOverride,
         ...patch,
       })),
       {
@@ -650,6 +662,7 @@ export function People() {
         <li>{t('notes.holidayPay')}</li>
         <li>{t('notes.timeOffPay')}</li>
         <li>{t('notes.startDate')}</li>
+        <li>{t('notes.expectedHours')}</li>
         <li>{t('notes.active')}</li>
       </ul>
     </>
