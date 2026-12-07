@@ -16,7 +16,7 @@ It is one Go module with its web app embedded. It runs two ways:
 - **Pay periods.** Weekly, biweekly, twice a month or monthly, set by an admin.
 - **Time zones.** The organization has one, and a person can have their own: their times show in it, and their days and workweeks start at its midnight. Pay periods are the same calendar dates for everyone.
 - **Overtime.** Time beyond a weekly threshold is overtime, counted per workweek on the day it was worked, so a week that straddles two pay periods puts its overtime in the right one. People can be marked exempt.
-- **Time off.** Hours off are recorded per day and reported per pay period, as the types each workspace defines (Vacation and Sick to start; add Health day, Bereavement or anything else). An admin sets whether each type is paid as PTO or as sick time, which is fixed once it is used. Time off and company holidays show on the week calendar. Balances stay in the payroll system.
+- **Time off.** Hours off are recorded per day and reported per pay period, as the types each workspace defines (Vacation and Sick to start; add Health day, Bereavement or anything else). An admin sets whether each type is paid as PTO or as sick time, which is fixed once it is used. Time off pay, like holiday pay, is a workspace default that each person can override: someone without it, such as an hourly person whose rate already covers time off, still records time off, which is tracked but not paid. Time off and company holidays show on the week calendar. Balances stay in the payroll system.
 - **Timesheets.** Each period a person submits their timesheet, which locks that period's time. A manager or admin can send it back.
 - **Approvals.** Timesheets and time off can each need approval, from the person's manager or an admin, or not. Time off that needs no approval counts at once; a manager may still approve it, which records who did. Nobody approves their own.
 - **Exceptions.** What payroll should look at before paying: a clock left running, a very long entry, a timesheet not submitted or not approved, pending time off, overtime, a period with nothing recorded.
@@ -198,7 +198,7 @@ Live integration tests are opt-in. Set `TIMECLOCK_TOGGL_TEST_TOKEN_FILE` to a lo
 
 ## Development
 
-Needs Go 1.27 and Node 26 with pnpm 11. Foundation's `dev` tool (`dev.json`) runs everything in one terminal, without Docker: Postgres 18 on :54331, the server on http://localhost:8090 (rebuilt and restarted when Go or SQL changes), and Vite. Its data stays in `.devstack/` between runs. `dev.json` gives the server its development settings: the `timeclock` database, signed in as `dev@example.com`, an admin. A `.env` beside it (for personal settings) and the real environment override them, so `TIMECLOCK_DEV_USER=you@example.com go -C tools tool dev` signs in as someone else. `dev logs server` prints the server's latest output.
+Needs Go 1.27 and Node 26 with pnpm 12. Foundation's `dev` tool (`dev.json`) runs everything in one terminal, without Docker: Postgres 18 on :54331, the server on http://localhost:8090 (rebuilt and restarted when Go or SQL changes), and Vite. Its data stays in `.devstack/` between runs. `dev.json` gives the server its development settings: the `timeclock` database, signed in as `dev@example.com`, an admin. A `.env` beside it (for personal settings) and the real environment override them, so `TIMECLOCK_DEV_USER=you@example.com go -C tools tool dev` signs in as someone else. `dev logs server` prints the server's latest output.
 
 ```sh
 make install
@@ -232,7 +232,7 @@ In development the Go server proxies the web app from Vite, so open the Go serve
 
 ## The payroll export
 
-`GET /api/v1/reports/payroll.csv?day=<any day in the period>` has one row per person whose time is settled (their timesheet is approved, or submitted when timesheets need no approval), with the columns `last_name, first_name, gusto_employee_id, regular_hours, overtime_hours, double_overtime_hours, holiday_hours, pto_hours, sick_hours`. Each time off type adds to `pto_hours` or `sick_hours`, as it is paid. `?all=true` includes everyone. Check the columns against the template Gusto gives your company before the first import; the column names are in `internal/api/reports.go`.
+`GET /api/v1/reports/payroll.csv?day=<any day in the period>` has one row per person whose time is settled (their timesheet is approved, or submitted when timesheets need no approval), with the columns `last_name, first_name, gusto_employee_id, regular_hours, overtime_hours, double_overtime_hours, holiday_hours, pto_hours, sick_hours`. Each time off type adds to `pto_hours` or `sick_hours`, as it is paid; time off of someone without time off pay is in neither. `?all=true` includes everyone. Check the columns against the template Gusto gives your company before the first import; the column names are in `internal/api/reports.go`.
 
 ## Releasing
 

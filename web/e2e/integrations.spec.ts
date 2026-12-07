@@ -333,7 +333,9 @@ for (const mobile of [false, true]) {
     const vacation = page.getByRole('combobox', { name: 'PTO project' });
     const sick = page.getByRole('combobox', { name: 'Sick project' });
     const open = async (box: typeof holiday) => {
-      await box.press('ArrowDown');
+      if ((await box.getAttribute('aria-expanded')) !== 'true') {
+        await page.locator('label').filter({ has: box }).getByRole('button').click();
+      }
       await expect(box).toHaveAttribute('aria-expanded', 'true');
       const listbox = await box.getAttribute('aria-controls');
       return page.getByRole('listbox').and(page.locator(`[id="${listbox}"]`));

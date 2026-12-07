@@ -171,11 +171,14 @@ export function PayrollReport({ day, onDay }: { day?: Day; onDay: (day: Day | un
                     {/* A floor, so a name can wrap but the column never collapses to a letter. */}
                     <th scope="row" className={`${td} min-w-44 text-left font-normal`}>
                       <PersonIdentity person={r.person} people={directory} />
-                      {(r.running || r.pendingTimeOff > 0) && (
+                      {(r.running || r.pendingTimeOff > 0 || r.unpaidTimeOff > 0) && (
                         <div className="mt-0.5 flex flex-wrap gap-x-2 pl-8 text-xs text-muted-foreground">
                           {r.running && <span>{t('clockRunning')}</span>}
                           {r.pendingTimeOff > 0 && (
                             <span>{t('pendingTimeOff', { hours: format.number(r.pendingTimeOff) })}</span>
+                          )}
+                          {r.unpaidTimeOff > 0 && (
+                            <span>{t('unpaidTimeOff', { hours: format.number(r.unpaidTimeOff) })}</span>
                           )}
                         </div>
                       )}

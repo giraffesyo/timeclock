@@ -46,6 +46,9 @@
     "recordedHint": "{type}, {hours}",
     "approvedHint": "{type}, {hours}: approved by {name}",
     "approvedBy": "Approved by {name}",
-    "someone": "someone no longer listed"
+    "someone": "someone no longer listed",
+    "notPaid": "Not paid",
+    "notPaidHint": "{hint}. Not paid.",
+    "holidayShort": "Holiday"
   }
 }

@@ -59,10 +59,15 @@
       "timeOffOff": "Off: time off is recorded at once and counts toward payroll without review. Managers can still approve it from Team."
     },
     "holidayPay": {
-      "title": "Holiday pay",
+      "title": "Holiday and time off pay",
       "label": "Pay company holidays",
       "on": "People are paid the hours of each company holiday below, without recording any time. Set it per person in People.",
       "off": "Off: company holidays are shown but not paid, unless set otherwise for someone in People."
+    },
+    "timeOffPay": {
+      "label": "Pay time off",
+      "on": "The time off people record is paid, as PTO or sick time by its type. Set it per person in People, such as for hourly people whose rate already covers it.",
+      "off": "Off: people still record time off, which is tracked but not paid, unless set otherwise for someone in People."
     },
     "entries": {
       "title": "Time entries",
@@ -223,7 +228,8 @@
       "active": "Active",
       "timezone": "Time zone",
       "timesheets": "Timesheets",
-      "holidayPay": "Holiday pay"
+      "holidayPay": "Holiday pay",
+      "timeOffPay": "Time off pay"
     },
     "saving": "Saving",
     "saveFailed": "Couldn’t save {name}.",
@@ -233,7 +239,8 @@
       "payrollId": "Payroll ID: the person’s id in Gusto, written to the payroll export.",
       "active": "Active: inactive people are left out of reports and exceptions.",
       "timesheets": "Timesheets: people who submit are in payroll. “Reports only” tracks time for project reports and the overview, with no timesheet and no payroll.",
-      "holidayPay": "Holiday pay: who is paid for the company holidays in Settings → Payroll. They’re paid without recording any time."
+      "holidayPay": "Holiday pay: who is paid for the company holidays in Settings → Payroll. They’re paid without recording any time.",
+      "timeOffPay": "Time off pay: whose recorded time off is paid. Without it, they still record time off, and it’s tracked but left out of their paid hours and the payroll export."
     },
     "timezoneDefault": "The organization’s",
     "managerDirectory": "From directory: {name}",
@@ -277,7 +284,13 @@
       "holidayPayDefault": "Use the workspace default for holiday pay",
       "madePayHolidays": "{count, plural, one {# person is} other {# people are}} paid for company holidays now.",
       "madeNoHolidayPay": "{count, plural, one {# person isn’t} other {# people aren’t}} paid for company holidays now.",
-      "followHolidayDefault": "{count, plural, one {# person follows} other {# people follow}} the workspace default for holiday pay."
+      "followHolidayDefault": "{count, plural, one {# person follows} other {# people follow}} the workspace default for holiday pay.",
+      "payTimeOff": "Pay time off",
+      "noTimeOffPay": "Don’t pay time off",
+      "timeOffPayDefault": "Use the workspace default for time off pay",
+      "madePayTimeOff": "{count, plural, one {# person is} other {# people are}} paid for time off now.",
+      "madeNoTimeOffPay": "{count, plural, one {# person isn’t} other {# people aren’t}} paid for time off now.",
+      "followTimeOffDefault": "{count, plural, one {# person follows} other {# people follow}} the workspace default for time off pay."
     },
     "timesheetsDefault": "Default: {value}",
     "submits": "Submits",
@@ -334,6 +347,18 @@
       "holidayPayDefault": {
         "title": "Use the workspace default for {who}?",
         "description": "Whether company holidays pay them follows Settings → Payroll."
+      },
+      "payTimeOff": {
+        "title": "Pay {who} for time off?",
+        "description": "The time off they record is paid, as PTO or sick time on their timesheet and in the payroll export."
+      },
+      "noTimeOffPay": {
+        "title": "Stop paying {who} for time off?",
+        "description": "They still record time off, and it shows on their timesheet, but it isn’t paid or in the payroll export."
+      },
+      "timeOffPayDefault": {
+        "title": "Use the workspace default for {who}?",
+        "description": "Whether their time off is paid follows Settings → Payroll."
       }
     },
     "editTitle": "Edit {name}",
@@ -342,6 +367,8 @@
     "exemptOn": "All of their hours are regular.",
     "exemptOff": "Hours over the weekly threshold are overtime.",
     "holidayPayDefault": "Default: {value}",
+    "timeOffPayDefault": "Default: {value}",
+    "timeOffPayHint": "Without it, the time off they record is tracked but not paid.",
     "paid": "Paid",
     "notPaid": "Not paid",
     "adminHint": "Runs payroll: settings, people, projects and everyone’s time.",

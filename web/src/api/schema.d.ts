@@ -1145,6 +1145,11 @@ export interface components {
             regular: number;
             /** Format: double */
             sick: number;
+            /**
+             * Format: double
+             * @description Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick.
+             */
+            unpaidTimeOff: number;
             /** Format: double */
             vacation: number;
         };
@@ -1493,6 +1498,11 @@ export interface components {
             timesheet?: components["schemas"]["Timesheet"];
             /**
              * Format: double
+             * @description Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick.
+             */
+            unpaidTimeOff: number;
+            /**
+             * Format: double
              * @description Hours of time off paid as vacation (PTO), approved or needing no approval.
              */
             vacation: number;
@@ -1544,6 +1554,11 @@ export interface components {
             timesheet?: components["schemas"]["Timesheet"];
             /**
              * Format: double
+             * @description Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick.
+             */
+            unpaidTimeOff: number;
+            /**
+             * Format: double
              * @description Hours of time off paid as vacation (PTO), approved or needing no approval.
              */
             vacation: number;
@@ -1581,6 +1596,10 @@ export interface components {
             submitsTimesheets: boolean;
             /** @description Set for this person; null follows the workspace's setting. */
             submitsTimesheetsOverride: boolean | null;
+            /** @description The time off they record is paid. Without, it is tracked but not paid. */
+            timeOffPay: boolean;
+            /** @description Set for this person; null follows the workspace's time off pay. */
+            timeOffPayOverride: boolean | null;
             /**
              * @description The IANA time zone their days and workweeks are cut in; empty uses the organization's.
              * @example America/Los_Angeles
@@ -1604,6 +1623,8 @@ export interface components {
             payrollId: string;
             /** @description Whether they submit timesheets and are in payroll. Absent or null follows the workspace's setting. */
             submitsTimesheets?: boolean | null;
+            /** @description Whether the time off they record is paid. Absent or null follows the workspace's setting. */
+            timeOffPay?: boolean | null;
             /** @description The IANA time zone their days are cut in. Empty uses the organization's. */
             timezone: string;
         };
@@ -1812,6 +1833,8 @@ export interface components {
             requireProject: boolean;
             /** @description People submit a timesheet each pay period, unless set otherwise for them. Someone who doesn't tracks time for reports only, and is left out of payroll. */
             submitTimesheets: boolean;
+            /** @description The time off people record is paid, as vacation (PTO) or sick time, unless set otherwise for them. Without it, time off is tracked but not paid. */
+            timeOffPay: boolean;
             /**
              * @description IANA time zone that days and workweeks are cut in for everyone who hasn't set their own.
              * @example America/Chicago

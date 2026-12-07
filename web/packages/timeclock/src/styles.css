@@ -66,11 +66,6 @@
   width: 1.125rem;
   height: 1.125rem;
 }
-.tc-work-button:enabled:hover,
-.tc-work-button[aria-expanded="true"] {
-  background: var(--tc-hover);
-  color: var(--tc-fg);
-}
 .tc-work-button:focus-visible {
   outline: 2px solid var(--tc-accent);
   outline-offset: -2px;
@@ -78,6 +73,11 @@
 .tc-work-button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+}
+.tc-work-button:enabled:hover,
+.tc-work-button[aria-expanded="true"] {
+  background: var(--tc-hover);
+  color: var(--tc-fg);
 }
 .tc-popover.tc-work {
   width: 22rem;
@@ -163,15 +163,15 @@
   background: var(--tc-stop);
   color: var(--tc-bg);
 }
+.tc-go:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
 .tc-go:hover:enabled {
   opacity: 0.9;
 }
 .tc-go:active:enabled {
   scale: 0.95;
-}
-.tc-go:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
 }
 .tc-stop-error {
   flex: 1 1 100%;
@@ -465,12 +465,12 @@
   cursor: pointer;
   transition: background-color 120ms ease-out;
 }
+.tc-time-button:disabled {
+  cursor: default;
+}
 .tc-time-button:hover:enabled,
 .tc-time-button[aria-expanded="true"] {
   background: var(--tc-hover);
-}
-.tc-time-button:disabled {
-  cursor: default;
 }
 .tc-times {
   width: 20rem;
@@ -571,12 +571,12 @@
   width: 0.75rem;
   height: 0.75rem;
 }
-.tc-calendar-step:hover:enabled {
-  background: var(--tc-hover);
-}
 .tc-calendar-step:disabled {
   cursor: not-allowed;
   opacity: 0.4;
+}
+.tc-calendar-step:hover:enabled {
+  background: var(--tc-hover);
 }
 .tc-calendar-grid {
   display: grid;
@@ -599,9 +599,6 @@
   font-size: 0.875rem;
   cursor: pointer;
 }
-.tc-calendar-day:hover:enabled {
-  background: var(--tc-hover);
-}
 .tc-calendar-day[aria-current="date"] {
   font-weight: 700;
 }
@@ -612,6 +609,9 @@
 .tc-calendar-day:disabled {
   cursor: default;
   color: color-mix(in oklab, var(--tc-muted) 50%, transparent);
+}
+.tc-calendar-day:hover:enabled {
+  background: var(--tc-hover);
 }
 
 .tc-suggestions .tc-options {

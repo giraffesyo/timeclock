@@ -62,6 +62,7 @@
     "noteLabel": "What needs to change",
     "noteHint": "Required.",
     "period": "Pay period",
+    "unpaidTimeOff": "Also {hours} h of time off, tracked but not paid.",
     "submitEarly": "This pay period runs through {end}. Once submitted, no more time can be recorded in it, including the clock, unless the timesheet is taken back or sent back."
   },
   "banner": {
@@ -85,7 +86,9 @@
     "empty": "Nothing recorded. Add time if this was a working day.",
     "emptyReadOnly": "No time recorded.",
     "emptyFuture": "This day hasn’t come yet.",
-    "holidayHint": "A company holiday: people with holiday pay are paid its hours without recording time."
+    "holidayHint": "A company holiday: people with holiday pay are paid its hours without recording time.",
+    "unpaid": "{hours} h off, not paid",
+    "unpaidHint": "Time off recorded to track it. It isn’t paid: this person has no time off pay."
   },
   "openTimer": "Open timer"
 }

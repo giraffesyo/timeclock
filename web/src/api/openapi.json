@@ -411,6 +411,11 @@
             "format": "double",
             "type": "number"
           },
+          "unpaidTimeOff": {
+            "description": "Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick.",
+            "format": "double",
+            "type": "number"
+          },
           "vacation": {
             "format": "double",
             "type": "number"
@@ -422,7 +427,8 @@
           "overtime",
           "vacation",
           "sick",
-          "holiday"
+          "holiday",
+          "unpaidTimeOff"
         ],
         "type": "object"
       },
@@ -1289,6 +1295,11 @@
             "$ref": "#/components/schemas/Timesheet",
             "description": "Absent until the person submits."
           },
+          "unpaidTimeOff": {
+            "description": "Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick.",
+            "format": "double",
+            "type": "number"
+          },
           "vacation": {
             "description": "Hours of time off paid as vacation (PTO), approved or needing no approval.",
             "format": "double",
@@ -1305,6 +1316,7 @@
           "vacation",
           "sick",
           "holiday",
+          "unpaidTimeOff",
           "pendingTimeOff",
           "running"
         ],
@@ -1412,6 +1424,11 @@
             "$ref": "#/components/schemas/Timesheet",
             "description": "Absent until the person submits."
           },
+          "unpaidTimeOff": {
+            "description": "Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick.",
+            "format": "double",
+            "type": "number"
+          },
           "vacation": {
             "description": "Hours of time off paid as vacation (PTO), approved or needing no approval.",
             "format": "double",
@@ -1427,6 +1444,7 @@
           "vacation",
           "sick",
           "holiday",
+          "unpaidTimeOff",
           "pendingTimeOff",
           "running"
         ],
@@ -1508,6 +1526,17 @@
               "null"
             ]
           },
+          "timeOffPay": {
+            "description": "The time off they record is paid. Without, it is tracked but not paid.",
+            "type": "boolean"
+          },
+          "timeOffPayOverride": {
+            "description": "Set for this person; null follows the workspace's time off pay.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "timezone": {
             "description": "The IANA time zone their days and workweeks are cut in; empty uses the organization's.",
             "examples": [
@@ -1533,7 +1562,9 @@
           "hostAdmin",
           "submitsTimesheetsOverride",
           "holidayPay",
-          "holidayPayOverride"
+          "holidayPayOverride",
+          "timeOffPay",
+          "timeOffPayOverride"
         ],
         "type": "object"
       },
@@ -1573,6 +1604,13 @@
           },
           "submitsTimesheets": {
             "description": "Whether they submit timesheets and are in payroll. Absent or null follows the workspace's setting.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "timeOffPay": {
+            "description": "Whether the time off they record is paid. Absent or null follows the workspace's setting.",
             "type": [
               "boolean",
               "null"
@@ -2065,6 +2103,10 @@
             "description": "People submit a timesheet each pay period, unless set otherwise for them. Someone who doesn't tracks time for reports only, and is left out of payroll.",
             "type": "boolean"
           },
+          "timeOffPay": {
+            "description": "The time off people record is paid, as vacation (PTO) or sick time, unless set otherwise for them. Without it, time off is tracked but not paid.",
+            "type": "boolean"
+          },
           "timezone": {
             "description": "IANA time zone that days and workweeks are cut in for everyone who hasn't set their own.",
             "examples": [
@@ -2088,6 +2130,7 @@
           "overtimeWeeklyHours",
           "submitTimesheets",
           "holidayPay",
+          "timeOffPay",
           "approveTimesheets",
           "approveTimeOff",
           "requireDescription",

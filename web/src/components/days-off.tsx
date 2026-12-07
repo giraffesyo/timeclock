@@ -2,29 +2,42 @@ import { CheckIcon } from '@parallelworks/ui/icons';
 import { useTranslations } from 'use-intl';
 import { TOOLTIP_ID } from '@/components/tooltip';
 import { cn } from '@/lib/cn';
-import { type TimeOff, useHolidays, useTimeOff, useTimeOffTypes } from '@/lib/queries';
+import { type TimeOff, useHolidays, usePeople, useTimeOff, useTimeOffTypes } from '@/lib/queries';
+import { useSession } from '@/lib/session';
 import type { Day } from '@/lib/time';
 import { useHoursText } from './time-off/runs';
 
 /** Hours off that make a whole day away, as a holiday pays when its admin doesn't say. */
 const FULL_DAY = 8;
 
-/** What takes someone away on a day: a company holiday, or their own time off. */
+/**
+ * What takes someone away on a day: a company holiday, or their own time off.
+ * `paid` is whether they're paid for it: their holiday pay, or their time off pay.
+ */
 export type DayOff =
-  | { kind: 'holiday'; key: string; name: string; hours: number }
-  | { kind: 'timeOff'; key: string; item: TimeOff };
+  | { kind: 'holiday'; key: string; name: string; hours: number; paid: boolean }
+  | { kind: 'timeOff'; key: string; item: TimeOff; paid: boolean };
 
 export interface DaysOff {
   /** What's on each day, holidays first, then time off in the workspace's order of types. */
   on: (day: Day) => DayOff[];
   /** Away for the whole day: a holiday, or a full day of time off that counts. */
   out: (day: Day) => 'holiday' | 'timeOff' | null;
-  /** Hours away that count: a holiday's, and time off that's approved or needed no approval. */
+  /** Hours away that are paid: a holiday's, and time off that's approved or needed no approval, if they're paid for it. */
   hours: (day: Day) => number;
 }
 
-/** Whether time off counts: approved, or recorded where no approval is needed. */
-const counts = (d: DayOff) => d.kind === 'holiday' || d.item.status === 'approved';
+/** Whether a day off is paid: a holiday they're paid for, or paid time off that's approved or needed no approval. */
+const counts = (d: DayOff) => d.paid && (d.kind === 'holiday' || d.item.status === 'approved');
+
+/** Whether a person is paid for holidays and for time off; without an id, the caller. */
+function usePay(personId?: string) {
+  const me = useSession();
+  const other = !!personId && personId !== me.person.id;
+  const people = usePeople(other && (me.admin || me.manager));
+  const person = other ? people.data?.find((p) => p.id === personId) : me.person;
+  return { holiday: person?.holidayPay ?? true, timeOff: person?.timeOffPay ?? true };
+}
 
 /**
  * A person's days off across some days: the company's holidays, and their
@@ -37,6 +50,7 @@ export function useDaysOff(days: Day[], personId?: string): DaysOff {
   const timeOff = useTimeOff(first, last, personId);
   const holidays = useHolidays();
   const types = useTimeOffTypes();
+  const pay = usePay(personId);
   const order = new Map((types.data ?? []).map((t, i) => [t.id, i]));
 
   const byDay = new Map<Day, DayOff[]>();
@@ -48,12 +62,12 @@ export function useDaysOff(days: Day[], personId?: string): DaysOff {
   };
   for (const h of holidays.data ?? []) {
     for (const d of h.days ?? [])
-      add(d.day, { kind: 'holiday', key: `holiday-${h.id}-${d.day}`, name: h.name, hours: d.hours });
+      add(d.day, { kind: 'holiday', key: `holiday-${h.id}-${d.day}`, name: h.name, hours: d.hours, paid: pay.holiday });
   }
   const shown = (timeOff.data ?? [])
     .filter((t) => t.status !== 'rejected')
     .sort((a, b) => (order.get(a.typeId) ?? 0) - (order.get(b.typeId) ?? 0));
-  for (const item of shown) add(item.day, { kind: 'timeOff', key: item.id, item });
+  for (const item of shown) add(item.day, { kind: 'timeOff', key: item.id, item, paid: pay.timeOff });
 
   return {
     on: (day) => byDay.get(day) ?? [],
@@ -80,20 +94,25 @@ export function useDaysOff(days: Day[], personId?: string): DaysOff {
 /**
  * One day off as a small tile: what it is, then its hours and where it
  * stands. Time off that needed no approval says nothing more; approved by
- * someone, it says who.
+ * someone, it says who. One they aren't paid for says so.
  */
 export function DayOffChip({ off, className }: { off: DayOff; className?: string }) {
   const t = useTranslations('timeline.off');
   const hoursText = useHoursText();
+  const unpaid = (hint: string) => (off.paid ? hint : t('notPaidHint', { hint }));
   if (off.kind === 'holiday') {
     return (
       <li
         className={cn('dayoff dayoff-holiday', className)}
         data-tooltip-id={TOOLTIP_ID}
-        data-tooltip-content={t('holidayHint', { name: off.name })}
+        data-tooltip-content={unpaid(t('holidayHint', { name: off.name }))}
       >
         <span className="dayoff-name">{off.name}</span>
-        <span className="dayoff-detail">{t('holiday')}</span>
+        <span className="dayoff-detail">
+          {/* Unpaid, it says so in the room "Company holiday" takes. */}
+          {off.paid ? t('holiday') : t('holidayShort')}
+          {!off.paid && <span className="dayoff-state"> · {t('notPaid')}</span>}
+        </span>
       </li>
     );
   }
@@ -110,12 +129,13 @@ export function DayOffChip({ off, className }: { off: DayOff; className?: string
     <li
       className={cn('dayoff', pending && 'dayoff-pending', className)}
       data-tooltip-id={TOOLTIP_ID}
-      data-tooltip-content={hint}
+      data-tooltip-content={unpaid(hint)}
     >
       <span className="dayoff-name">{item.typeName}</span>
       <span className="dayoff-detail tabular">
         {hours}
         {pending && <span className="dayoff-state"> · {t('pending')}</span>}
+        {!off.paid && <span className="dayoff-state"> · {t('notPaid')}</span>}
         {approvedBy && (
           <>
             <CheckIcon aria-hidden className="dayoff-check" />

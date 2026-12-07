@@ -1,9 +1,10 @@
 packages:
   - 'packages/*'
-minimumReleaseAgeExclude:
-  - '@parallelworks/problem@0.2.0'
-  - '@parallelworks/ui@0.24.1'
+minimumReleaseAge: 1440
+minimumReleaseAgeIgnoreMissingTime: false
 overrides:
+  # Mermaid still resolves an affected sanitizer (GHSA-hrxw-jjj6-2g2j).
+  'dompurify@<3.5.0': ^3.5.1
   # KaTeX before 0.18.2 lets prototype pollution bypass its trust option
   # (GHSA-238p-pmpm-9mq7). @streamdown/math, rehype-katex and mermaid ask for 0.16.
   'katex@<0.18.2': ^0.19.1

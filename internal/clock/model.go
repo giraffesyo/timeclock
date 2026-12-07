@@ -15,6 +15,7 @@ type Settings struct {
 	OvertimeWeeklyHours float64     `json:"overtimeWeeklyHours" minimum:"0" maximum:"168" doc:"Hours in a workweek beyond which time is overtime. 0 turns overtime off."`
 	SubmitTimesheets    bool        `json:"submitTimesheets" doc:"People submit a timesheet each pay period, unless set otherwise for them. Someone who doesn't tracks time for reports only, and is left out of payroll."`
 	HolidayPay          bool        `json:"holidayPay" doc:"People are paid for company holidays, unless set otherwise for them."`
+	TimeOffPay          bool        `json:"timeOffPay" doc:"The time off people record is paid, as vacation (PTO) or sick time, unless set otherwise for them. Without it, time off is tracked but not paid."`
 	ApproveTimesheets   bool        `json:"approveTimesheets" doc:"A submitted timesheet waits for the person's manager or an admin."`
 	ApproveTimeOff      bool        `json:"approveTimeOff" doc:"Time off waits for the person's manager or an admin."`
 	RequireDescription  bool        `json:"requireDescription" doc:"Every time entry has a description."`
@@ -90,6 +91,10 @@ type Person struct {
 	HolidayPay bool `json:"holidayPay" doc:"They are paid for company holidays."`
 	// HolidayPayOverride is their own choice; nil follows the workspace.
 	HolidayPayOverride *bool `json:"holidayPayOverride" nullable:"true" doc:"Set for this person; null follows the workspace's holiday pay."`
+	// TimeOffPay is what applies: their own choice, or else the workspace's.
+	TimeOffPay bool `json:"timeOffPay" doc:"The time off they record is paid. Without, it is tracked but not paid."`
+	// TimeOffPayOverride is their own choice; nil follows the workspace.
+	TimeOffPayOverride *bool `json:"timeOffPayOverride" nullable:"true" doc:"Set for this person; null follows the workspace's time off pay."`
 }
 
 // Actor is the person making a request.
@@ -215,6 +220,8 @@ type DaySummary struct {
 	Vacation float64 `json:"vacation"`
 	Sick     float64 `json:"sick"`
 	Holiday  float64 `json:"holiday" doc:"Paid company holiday hours: not time worked, so never overtime."`
+	// UnpaidTimeOff is time off that counts but isn't paid: they have no time off pay.
+	UnpaidTimeOff float64 `json:"unpaidTimeOff" doc:"Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick."`
 	// HolidayName names the company holiday on the day, paid or not.
 	HolidayName string `json:"holidayName,omitempty" doc:"The company holiday on this day."`
 }
@@ -229,6 +236,8 @@ type PeriodSummary struct {
 	Vacation float64      `json:"vacation" doc:"Hours of time off paid as vacation (PTO), approved or needing no approval."`
 	Sick     float64      `json:"sick" doc:"Hours of time off paid as sick time, approved or needing no approval."`
 	Holiday  float64      `json:"holiday" doc:"Paid company holiday hours."`
+	// UnpaidTimeOff is time off that counts but isn't paid: they have no time off pay.
+	UnpaidTimeOff float64 `json:"unpaidTimeOff" doc:"Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick."`
 	// PendingTimeOff is hours of time off still waiting for a decision,
 	// which are not in Vacation or Sick.
 	PendingTimeOff float64    `json:"pendingTimeOff"`
