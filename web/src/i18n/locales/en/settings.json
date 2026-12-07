@@ -229,7 +229,8 @@
       "timezone": "Time zone",
       "timesheets": "Timesheets",
       "holidayPay": "Holiday pay",
-      "timeOffPay": "Time off pay"
+      "timeOffPay": "Time off pay",
+      "startDate": "Start date"
     },
     "saving": "Saving",
     "saveFailed": "Couldn’t save {name}.",
@@ -240,7 +241,8 @@
       "active": "Active: inactive people are left out of reports and exceptions.",
       "timesheets": "Timesheets: people who submit are in payroll. “Reports only” tracks time for project reports and the overview, with no timesheet and no payroll.",
       "holidayPay": "Holiday pay: who is paid for the company holidays in Settings → Payroll. They’re paid without recording any time.",
-      "timeOffPay": "Time off pay: whose recorded time off is paid. Without it, they still record time off, and it’s tracked but left out of their paid hours and the payroll export."
+      "timeOffPay": "Time off pay: whose recorded time off is paid. Without it, they still record time off, and it’s tracked but left out of their paid hours and the payroll export.",
+      "startDate": "Start date: the person’s first day. Company holidays before it don’t pay them, and pay periods that end before it don’t expect a timesheet."
     },
     "timezoneDefault": "The organization’s",
     "managerDirectory": "From directory: {name}",
@@ -369,6 +371,7 @@
     "holidayPayDefault": "Default: {value}",
     "timeOffPayDefault": "Default: {value}",
     "timeOffPayHint": "Without it, the time off they record is tracked but not paid.",
+    "startDateHint": "Their first day. Company holidays pay them from then on. Leave it empty if every holiday should pay them.",
     "paid": "Paid",
     "notPaid": "Not paid",
     "adminHint": "Runs payroll: settings, people, projects and everyone’s time.",

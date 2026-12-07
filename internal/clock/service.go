@@ -136,13 +136,18 @@ const personColumns = `id, name, email, timezone, CASE WHEN manager_id <> '' THE
 	coalesce(submits_timesheets, (SELECT submit_timesheets FROM settings WHERE settings.workspace_id = people.workspace_id)),
 	host_admin, host_admin OR admin, holiday_pay,
 	coalesce(holiday_pay, (SELECT holiday_pay FROM settings WHERE settings.workspace_id = people.workspace_id)), time_off_pay,
-	coalesce(time_off_pay, (SELECT time_off_pay FROM settings WHERE settings.workspace_id = people.workspace_id))`
+	coalesce(time_off_pay, (SELECT time_off_pay FROM settings WHERE settings.workspace_id = people.workspace_id)), start_date`
 
 func scanPerson(row pgx.Row) (Person, error) {
 	var p Person
+	var start *time.Time
 	err := row.Scan(&p.ID, &p.Name, &p.Email, &p.Timezone, &p.ManagerID, &p.OvertimeExempt, &p.PayrollID, &p.Active, &p.AvatarURL,
 		&p.DirectoryManagerID, &p.ManagerOverrideID, &p.SubmitsTimesheetsOverride, &p.SubmitsTimesheets, &p.HostAdmin, &p.Admin,
-		&p.HolidayPayOverride, &p.HolidayPay, &p.TimeOffPayOverride, &p.TimeOffPay)
+		&p.HolidayPayOverride, &p.HolidayPay, &p.TimeOffPayOverride, &p.TimeOffPay, &start)
+	if start != nil {
+		d := DateFromTime(*start)
+		p.StartDate = &d
+	}
 	return p, err
 }
 
@@ -286,6 +291,8 @@ type PersonUpdate struct {
 	HolidayPay *bool `json:"holidayPay,omitempty" nullable:"true" doc:"Whether they are paid for company holidays. Absent or null follows the workspace's setting."`
 	// TimeOffPay is this person's own choice; absent or null follows the workspace.
 	TimeOffPay *bool `json:"timeOffPay,omitempty" nullable:"true" doc:"Whether the time off they record is paid. Absent or null follows the workspace's setting."`
+	// StartDate is their first day; absent or null is none.
+	StartDate *Date `json:"startDate,omitempty" nullable:"true" format:"date" doc:"Their first day: company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Absent or null sets none."`
 }
 
 // UpdatePerson sets a person's manager and payroll details.
@@ -307,9 +314,15 @@ func (s *Service) UpdatePerson(ctx context.Context, actor Actor, id string, in P
 				return err
 			}
 		}
+		var start *time.Time
+		if in.StartDate != nil {
+			t := in.StartDate.Time()
+			start = &t
+		}
 		out, err = scanPerson(tx.QueryRow(ctx, `UPDATE people SET manager_id = $2, overtime_exempt = $3, payroll_id = $4,
-			active = $5, timezone = $6, submits_timesheets = $7, holiday_pay = $8, time_off_pay = $9, updated_at = now() WHERE id = $1 AND workspace_id = $W RETURNING `+personColumns,
-			id, in.ManagerID, in.OvertimeExempt, in.PayrollID, in.Active, in.Timezone, in.SubmitsTimesheets, in.HolidayPay, in.TimeOffPay))
+			active = $5, timezone = $6, submits_timesheets = $7, holiday_pay = $8, time_off_pay = $9, start_date = $10, updated_at = now()
+			WHERE id = $1 AND workspace_id = $W RETURNING `+personColumns,
+			id, in.ManagerID, in.OvertimeExempt, in.PayrollID, in.Active, in.Timezone, in.SubmitsTimesheets, in.HolidayPay, in.TimeOffPay, start))
 		if err != nil {
 			return fmt.Errorf("update person: %w", err)
 		}

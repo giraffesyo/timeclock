@@ -1592,6 +1592,11 @@ export interface components {
             overtimeExempt: boolean;
             /** @description The person's id in the payroll system, for the export. */
             payrollId: string;
+            /**
+             * Format: date
+             * @description Their first day. Company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Null when not set.
+             */
+            startDate: string | null;
             /** @description They submit timesheets and are in payroll. Without, their time is for reports only. */
             submitsTimesheets: boolean;
             /** @description Set for this person; null follows the workspace's setting. */
@@ -1621,6 +1626,11 @@ export interface components {
             managerId: string;
             overtimeExempt: boolean;
             payrollId: string;
+            /**
+             * Format: date
+             * @description Their first day: company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Absent or null sets none.
+             */
+            startDate?: string | null;
             /** @description Whether they submit timesheets and are in payroll. Absent or null follows the workspace's setting. */
             submitsTimesheets?: boolean | null;
             /** @description Whether the time off they record is paid. Absent or null follows the workspace's setting. */

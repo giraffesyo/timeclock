@@ -19,6 +19,7 @@ const current = (p: Person): PersonUpdate => ({
   submitsTimesheets: p.submitsTimesheetsOverride,
   holidayPay: p.holidayPayOverride,
   timeOffPay: p.timeOffPayOverride,
+  startDate: p.startDate,
 });
 
 /** One person's settings, saved together. */
@@ -92,6 +93,14 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
             <option value="true">{t('submits')}</option>
             <option value="false">{t('reportsOnly')}</option>
           </select>
+        </Field>
+        <Field label={t('columns.startDate')} hint={t('startDateHint')}>
+          <input
+            type="date"
+            className={controlClass}
+            value={draft.startDate ?? ''}
+            onChange={(e) => set({ startDate: e.target.value || null })}
+          />
         </Field>
         <Field label={t('columns.holidayPay')}>
           <select

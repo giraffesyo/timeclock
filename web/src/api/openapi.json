@@ -1515,6 +1515,14 @@
             "description": "The person's id in the payroll system, for the export.",
             "type": "string"
           },
+          "startDate": {
+            "description": "Their first day. Company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Null when not set.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "submitsTimesheets": {
             "description": "They submit timesheets and are in payroll. Without, their time is for reports only.",
             "type": "boolean"
@@ -1564,7 +1572,8 @@
           "holidayPay",
           "holidayPayOverride",
           "timeOffPay",
-          "timeOffPayOverride"
+          "timeOffPayOverride",
+          "startDate"
         ],
         "type": "object"
       },
@@ -1601,6 +1610,14 @@
           "payrollId": {
             "maxLength": 64,
             "type": "string"
+          },
+          "startDate": {
+            "description": "Their first day: company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Absent or null sets none.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "submitsTimesheets": {
             "description": "Whether they submit timesheets and are in payroll. Absent or null follows the workspace's setting.",
