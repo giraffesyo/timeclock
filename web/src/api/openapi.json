@@ -407,6 +407,11 @@
             "format": "double",
             "type": "number"
           },
+          "separateTimeOff": {
+            "description": "Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick.",
+            "format": "double",
+            "type": "number"
+          },
           "sick": {
             "format": "double",
             "type": "number"
@@ -428,7 +433,8 @@
           "vacation",
           "sick",
           "holiday",
-          "unpaidTimeOff"
+          "unpaidTimeOff",
+          "separateTimeOff"
         ],
         "type": "object"
       },
@@ -1286,6 +1292,11 @@
             "description": "A clock is running; its time isn't counted until it stops.",
             "type": "boolean"
           },
+          "separateTimeOff": {
+            "description": "Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick.",
+            "format": "double",
+            "type": "number"
+          },
           "sick": {
             "description": "Hours of time off paid as sick time, approved or needing no approval.",
             "format": "double",
@@ -1317,6 +1328,7 @@
           "sick",
           "holiday",
           "unpaidTimeOff",
+          "separateTimeOff",
           "pendingTimeOff",
           "running"
         ],
@@ -1415,6 +1427,11 @@
             "description": "A clock is running; its time isn't counted until it stops.",
             "type": "boolean"
           },
+          "separateTimeOff": {
+            "description": "Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick.",
+            "format": "double",
+            "type": "number"
+          },
           "sick": {
             "description": "Hours of time off paid as sick time, approved or needing no approval.",
             "format": "double",
@@ -1445,6 +1462,7 @@
           "sick",
           "holiday",
           "unpaidTimeOff",
+          "separateTimeOff",
           "pendingTimeOff",
           "running"
         ],
@@ -2347,10 +2365,11 @@
             "type": "string"
           },
           "kind": {
-            "description": "How payroll pays it, as its type says: vacation is PTO.",
+            "description": "How payroll pays it, as its type says: vacation is PTO; separate is outside the payroll export.",
             "enum": [
               "vacation",
-              "sick"
+              "sick",
+              "separate"
             ],
             "type": "string"
           },
@@ -2505,10 +2524,11 @@
             "type": "string"
           },
           "paysAs": {
-            "description": "How payroll pays it: vacation is PTO.",
+            "description": "How payroll pays it: vacation is PTO; separate is paid outside the payroll export, so it's in neither PTO nor sick.",
             "enum": [
               "vacation",
-              "sick"
+              "sick",
+              "separate"
             ],
             "type": "string"
           },
@@ -2548,10 +2568,11 @@
             "type": "string"
           },
           "paysAs": {
-            "description": "How payroll pays it: vacation is PTO. Fixed once time off of the type is recorded.",
+            "description": "How payroll pays it: vacation is PTO; separate is paid outside the payroll export, under a policy of its own. Fixed once time off of the type is recorded.",
             "enum": [
               "vacation",
-              "sick"
+              "sick",
+              "separate"
             ],
             "type": "string"
           }

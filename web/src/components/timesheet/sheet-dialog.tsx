@@ -51,6 +51,11 @@ function Totals({ summary }: { summary: PeriodSummary }) {
           {t('unpaidTimeOff', { hours: format.number(summary.unpaidTimeOff) })}
         </p>
       )}
+      {summary.separateTimeOff > 0 && (
+        <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          {t('separateTimeOff', { hours: format.number(summary.separateTimeOff) })}
+        </p>
+      )}
     </div>
   );
 }

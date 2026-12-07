@@ -63,6 +63,7 @@
     "noteHint": "Required.",
     "period": "Pay period",
     "unpaidTimeOff": "Also {hours} h of time off, tracked but not paid.",
+    "separateTimeOff": "Also {hours} h of time off paid outside the payroll export.",
     "submitEarly": "This pay period runs through {end}. Once submitted, no more time can be recorded in it, including the clock, unless the timesheet is taken back or sent back."
   },
   "banner": {
@@ -88,7 +89,9 @@
     "emptyFuture": "This day hasn’t come yet.",
     "holidayHint": "A company holiday: people with holiday pay are paid its hours without recording time.",
     "unpaid": "{hours} h off, not paid",
-    "unpaidHint": "Time off recorded to track it. It isn’t paid: this person has no time off pay."
+    "unpaidHint": "Time off recorded to track it. It isn’t paid: this person has no time off pay.",
+    "separate": "{hours} h off, outside export",
+    "separateHint": "Time off of a type paid outside the payroll export, under a policy of its own. It isn’t PTO or sick time."
   },
   "openTimer": "Open timer"
 }

@@ -141,6 +141,11 @@ export function DayTable({
                             {t('unpaid', { hours: format.number(d.unpaidTimeOff) })}
                           </Chip>
                         )}
+                        {d.separateTimeOff > 0 && (
+                          <Chip tone="neutral" className="whitespace-nowrap" hint={t('separateHint')}>
+                            {t('separate', { hours: format.number(d.separateTimeOff) })}
+                          </Chip>
+                        )}
                         {dayEntries.length > 0 && (
                           <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:inline">
                             {t('entryCount', { count: dayEntries.length })}

@@ -71,3 +71,65 @@ test('an admin adds a Health day paid as sick time, people record it, and archiv
   const [kept] = (await api(ada, 'get', `/time-off?from=${day(1)}&to=${day(1)}`)).timeOff;
   expect(kept).toMatchObject({ typeName: 'Health day', kind: 'sick' });
 });
+
+for (const mobile of [false, true]) {
+  const device = mobile ? 'mobile' : 'desktop';
+  test(`leave paid outside the export is tracked on the timesheet but in neither PTO nor sick on ${device}`, async ({
+    browser,
+  }, testInfo) => {
+    const org = workspaceKey('leave');
+    const admin = await as(browser, 'admin@host.test', org);
+    const ada = await as(browser, 'ada@host.test', org);
+    if (mobile) {
+      await admin.setViewportSize({ width: 390, height: 844 });
+      await ada.setViewportSize({ width: 390, height: 844 });
+    }
+    const { settings, person } = await api(ada, 'get', '/me');
+    const monday = DateTime.now().setZone(settings.timezone).startOf('week').minus({ weeks: 1 });
+    const day = (n: number) => monday.plus({ days: n }).toISODate() as string;
+
+    await admin.goto('/timeclock/settings');
+    const panel = admin.locator('section', { has: admin.getByRole('heading', { name: 'Time off types' }) });
+    await panel.getByRole('button', { name: 'Add type' }).click();
+    const dialog = admin.getByRole('dialog', { name: 'Add a time off type' });
+    await dialog.getByLabel('Name').fill('Extended leave');
+    const outside = dialog.getByRole('group', { name: 'Paid as' }).getByRole('button', { name: 'Outside export' });
+    await outside.click();
+    await expect(outside).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog).toContainText('under a payroll policy of its own');
+    // Its color fades in; capture once it has.
+    await admin.waitForTimeout(300);
+    await admin.screenshot({ path: `/tmp/timeclock-separate-type-${device}.png` });
+    await testInfo.attach(`Time off type paid outside the export ${device}`, {
+      path: `/tmp/timeclock-separate-type-${device}.png`,
+      contentType: 'image/png',
+    });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(panel.getByRole('listitem').filter({ hasText: 'Extended leave' })).toContainText('Outside the export');
+
+    // Two days of it, approved: tracked on the timesheet, in neither column, nor the export.
+    const { types } = await api(ada, 'get', '/time-off-types');
+    const leave = types.find((t: { name: string }) => t.name === 'Extended leave');
+    const recorded = (await api(ada, 'post', '/time-off', { typeId: leave.id, from: day(1), to: day(2), hours: 8 }))
+      .timeOff;
+    for (const t of recorded) await api(admin, 'post', `/time-off/${t.id}/decision`, { approve: true });
+    expect(await api(ada, 'get', `/timesheet?day=${day(1)}`)).toMatchObject({
+      separateTimeOff: 16,
+      vacation: 0,
+      sick: 0,
+    });
+    const csv = await (await admin.request.get(`/timeclock/api/v1/reports/payroll.csv?day=${day(1)}&all=true`)).text();
+    const row = csv.split('\n').find((line) => line.includes(person.name.split(' ').at(-1)));
+    expect(row?.split(',').slice(-2)).toEqual(['0.00', '0.00']);
+
+    await ada.goto(`/timeclock/timesheet?day=${day(1)}`);
+    const tuesday = ada.locator('tr', { has: ada.locator(`button[aria-controls="day-${day(1)}"]`) });
+    await expect(tuesday).toContainText('8 h off, outside export');
+    await ada.screenshot({ path: `/tmp/timeclock-separate-timesheet-${device}.png` });
+    await testInfo.attach(`Timesheet with leave outside the export ${device}`, {
+      path: `/tmp/timeclock-separate-timesheet-${device}.png`,
+      contentType: 'image/png',
+    });
+  });
+}

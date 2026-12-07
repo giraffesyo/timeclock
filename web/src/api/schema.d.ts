@@ -1143,6 +1143,11 @@ export interface components {
             overtime: number;
             /** Format: double */
             regular: number;
+            /**
+             * Format: double
+             * @description Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick.
+             */
+            separateTimeOff: number;
             /** Format: double */
             sick: number;
             /**
@@ -1491,6 +1496,11 @@ export interface components {
             running: boolean;
             /**
              * Format: double
+             * @description Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick.
+             */
+            separateTimeOff: number;
+            /**
+             * Format: double
              * @description Hours of time off paid as sick time, approved or needing no approval.
              */
             sick: number;
@@ -1545,6 +1555,11 @@ export interface components {
             regular: number;
             /** @description A clock is running; its time isn't counted until it stops. */
             running: boolean;
+            /**
+             * Format: double
+             * @description Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick.
+             */
+            separateTimeOff: number;
             /**
              * Format: double
              * @description Hours of time off paid as sick time, approved or needing no approval.
@@ -1940,10 +1955,10 @@ export interface components {
             hours: number;
             id: string;
             /**
-             * @description How payroll pays it, as its type says: vacation is PTO.
+             * @description How payroll pays it, as its type says: vacation is PTO; separate is outside the payroll export.
              * @enum {string}
              */
-            kind: "vacation" | "sick";
+            kind: "vacation" | "sick" | "separate";
             /** @description Its day is in a submitted or approved timesheet, so it can't be removed. */
             locked: boolean;
             note: string;
@@ -2010,10 +2025,10 @@ export interface components {
             id: string;
             name: string;
             /**
-             * @description How payroll pays it: vacation is PTO.
+             * @description How payroll pays it: vacation is PTO; separate is paid outside the payroll export, so it's in neither PTO nor sick.
              * @enum {string}
              */
-            paysAs: "vacation" | "sick";
+            paysAs: "vacation" | "sick" | "separate";
             /** @description Time off of this type is recorded, so how it's paid can't change. */
             used: boolean;
         };
@@ -2028,10 +2043,10 @@ export interface components {
             archived?: boolean;
             name: string;
             /**
-             * @description How payroll pays it: vacation is PTO. Fixed once time off of the type is recorded.
+             * @description How payroll pays it: vacation is PTO; separate is paid outside the payroll export, under a policy of its own. Fixed once time off of the type is recorded.
              * @enum {string}
              */
-            paysAs: "vacation" | "sick";
+            paysAs: "vacation" | "sick" | "separate";
         };
         TimeOffTypesBodyBody: {
             /**
