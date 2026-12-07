@@ -1,8 +1,8 @@
 # Build the web app. Node 26 ships without corepack, so pnpm comes from npm,
 # pinned to package.json's packageManager.
-FROM node:26-alpine AS web
+FROM node:26.14.0-alpine AS web
 WORKDIR /app/web
-RUN npm install -g pnpm@11.28.3
+RUN npm install -g pnpm@12.26.0
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 COPY web/packages/timeclock/package.json ./packages/timeclock/
 RUN pnpm install --frozen-lockfile
@@ -25,7 +25,7 @@ COPY web/*.go ./web/
 COPY --from=web /app/web/dist ./web/dist
 RUN CGO_ENABLED=0 go build -o timeclock-server ./cmd/timeclock-server
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=server /app/timeclock-server /timeclock-server
 ENV PORT=8080
 EXPOSE 8080
