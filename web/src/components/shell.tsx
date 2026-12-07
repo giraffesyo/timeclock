@@ -2,9 +2,9 @@ import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { useErrorMessage } from '@parallelworks/problem/react';
 import { Avatar, toast } from '@parallelworks/ui';
 import { Link, useMatchRoute } from '@tanstack/react-router';
-import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
-import { ClockBar } from '@/components/clock-bar';
+import { ClockBar, clock } from '@/components/clock-bar';
 import {
   BackIcon,
   BrandIcon,
@@ -25,6 +25,7 @@ import {
   TimesheetIcon,
 } from '@/components/nav-icons';
 import { PersonMenuProvider } from '@/components/person-menu';
+import { useProjectName } from '@/components/project-select';
 import { TOOLTIP_ID } from '@/components/tooltip';
 import { WorkspaceSwitcher } from '@/components/workspace-switcher';
 import { ZoneDialog, zoneCity } from '@/components/zone';
@@ -149,6 +150,42 @@ function UserMenu({ mobile = false }: { mobile?: boolean }) {
   );
 }
 
+function ClockTabStatus() {
+  const t = useTranslations('shell');
+  const projectName = useProjectName();
+  const { status, running } = useSyncExternalStore(clock.subscribe, clock.getState);
+  const isRunning = status === 'ready' && !!running;
+  const work = isRunning ? running.note.trim() || (running.projectId && projectName(running.projectId)) : '';
+  const name = t('name');
+  const title =
+    status !== 'ready'
+      ? name
+      : work
+        ? t('tab.work', { name, work })
+        : t(isRunning ? 'tab.running' : 'tab.stopped', { name });
+
+  useEffect(() => {
+    const originalTitle = document.title;
+    document.title = title;
+    return () => {
+      document.title = originalTitle;
+    };
+  }, [title]);
+
+  useEffect(() => {
+    if (!isRunning) return;
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const defaultIcon = icon?.getAttribute('href');
+    if (!icon || !defaultIcon) return;
+    icon.href = new URL('favicon-running.svg', icon.href).href;
+    return () => {
+      icon.setAttribute('href', defaultIcon);
+    };
+  }, [isRunning]);
+
+  return null;
+}
+
 /** The page frame, with sidebar navigation on desktop and a top strip on phones. */
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTranslations('shell');
@@ -210,6 +247,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="shell">
+      <ClockTabStatus />
       <aside className="shell-side">
         <WorkspaceSwitcher />
         <nav aria-label={t('nav.label')} className="mt-3 flex flex-1 flex-col gap-4 overflow-y-auto">

@@ -186,6 +186,15 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
+export async function expectTab(page: Page, title: string, iconPath: string) {
+  await expect(page).toHaveTitle(title);
+  const icon = page.locator('link[rel~="icon"]');
+  await expect(icon).toHaveCount(1);
+  const url = new URL(iconPath, page.url()).href;
+  await expect(icon).toHaveJSProperty('href', url);
+  return url;
+}
+
 /** The week calendar's column for a weekday (0 is Monday). */
 export const column = (page: Page, weekday: number) => page.locator('.tl-column .tl-track').nth(weekday);
 

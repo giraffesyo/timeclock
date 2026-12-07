@@ -1,5 +1,10 @@
 {
   "name": "Timeclock",
+  "tab": {
+    "work": "{work} · {name}",
+    "running": "Running · {name}",
+    "stopped": "Stopped · {name}"
+  },
   "nav": {
     "label": "Sections",
     "today": "Timer",
