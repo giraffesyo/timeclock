@@ -259,18 +259,12 @@ export function People() {
     setSelected(next);
     setLast(id);
   };
-  // A right click on a row outside the selection acts on that row alone, as in a file list.
+  // A right click on a row outside the selection acts on that row alone, as in a file list,
+  // and leaves the selection as it was: selecting would bring up the selection bar and move the rows.
   const openRowMenu =
     (person: Person): OpenMenu =>
-    (at, _items, options) => {
-      let group = chosen;
-      if (!selected.has(person.id)) {
-        setSelected(new Set([person.id]));
-        setLast(person.id);
-        group = [person];
-      }
-      return personMenu.open(at, menuFor(group), options);
-    };
+    (at, _items, options) =>
+      personMenu.open(at, menuFor(selected.has(person.id) ? chosen : [person]), options);
 
   /** Applies the patch to those in the group it would change. */
   const apply = (

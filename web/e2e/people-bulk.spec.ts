@@ -58,22 +58,30 @@ test('an admin changes several people at once from the selection or a right clic
   await expect.poll(() => exempt(cal)).toBe(true);
   await page.getByRole('button', { name: 'Clear selection' }).click();
 
-  // A right click on a row outside the selection changes that person alone.
+  // A right click on a row outside the selection opens that person's menu
+  // without selecting them: the selection bar would push the rows down.
   const row = page.getByRole('row').filter({ has: page.getByRole('checkbox', { name: `Select ${cal.name}` }) });
+  const box = row.getByRole('checkbox', { name: `Select ${cal.name}` });
   // One item per setting, saying what it would do for who is selected.
   const items = await menuItems(page, row.getByRole('cell').first());
   expect(items).toContain('Mark not overtime exempt');
   expect(items).not.toContain('Mark overtime exempt');
+  await expect(box).not.toBeChecked();
+  await expect(page.getByRole('status').filter({ hasText: 'selected' })).toHaveCount(0);
+
+  // With someone else selected, it changes that person alone and keeps the selection.
+  await page.getByRole('checkbox', { name: `Select ${bea.name}`, exact: true }).check();
   await choose(page, row.getByRole('cell').first(), 'Mark not overtime exempt');
   const menu = page.getByRole('menu');
   await expect(menu).toBeHidden();
   await expect.poll(() => exempt(cal)).toBe(false);
   expect(await exempt(bea)).toBe(true);
+  await expect(page.getByRole('status').filter({ hasText: '1 person selected' })).toBeVisible();
+  await expect(box).not.toBeChecked();
 
   // The keyboard's menu key opens it too, and Escape closes it. The menu hides
   // while its row is out of view, where other tests' people can push it, and
   // focusing a box that already has focus doesn't bring it back.
-  const box = row.getByRole('checkbox', { name: `Select ${cal.name}` });
   await expect(async () => {
     await box.scrollIntoViewIfNeeded();
     await box.focus();
