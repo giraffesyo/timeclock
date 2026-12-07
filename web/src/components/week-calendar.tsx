@@ -38,7 +38,7 @@ export function WeekCalendar({
   const tc = useTranslations('common');
   const format = useFormatter();
   const { today, settings, info } = useSession();
-  const planning = settings.allowPlannedTime;
+  const planning = settings.plannedTime === 'year';
   const zone = useZone(personId);
   const wide = useMedia('(min-width: 48rem)');
   const [picked, setPicked] = useState<Day | null>(null);

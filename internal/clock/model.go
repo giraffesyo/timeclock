@@ -8,20 +8,30 @@ import (
 
 // Settings is how the organization runs payroll.
 type Settings struct {
-	Timezone            string   `json:"timezone" doc:"IANA time zone that days and workweeks are cut in for everyone who hasn't set their own." example:"America/Chicago"`
-	PayCycle            PayCycle `json:"payCycle" enum:"weekly,biweekly,semimonthly,monthly"`
-	CycleAnchor         Date     `json:"cycleAnchor" format:"date" doc:"The first day of some weekly or biweekly pay period."`
-	WeekStart           int      `json:"weekStart" minimum:"0" maximum:"6" doc:"The day the workweek starts, for overtime: 0 is Sunday."`
-	OvertimeWeeklyHours float64  `json:"overtimeWeeklyHours" minimum:"0" maximum:"168" doc:"Hours in a workweek beyond which time is overtime. 0 turns overtime off."`
-	SubmitTimesheets    bool     `json:"submitTimesheets" doc:"People submit a timesheet each pay period, unless set otherwise for them. Someone who doesn't tracks time for reports only, and is left out of payroll."`
-	HolidayPay          bool     `json:"holidayPay" doc:"People are paid for company holidays, unless set otherwise for them."`
-	ApproveTimesheets   bool     `json:"approveTimesheets" doc:"A submitted timesheet waits for the person's manager or an admin."`
-	ApproveTimeOff      bool     `json:"approveTimeOff" doc:"Time off waits for the person's manager or an admin."`
-	RequireDescription  bool     `json:"requireDescription" doc:"Every time entry has a description."`
-	RequireProject      bool     `json:"requireProject" doc:"Every time entry names a project."`
-	LongEntryHours      float64  `json:"longEntryHours" exclusiveMinimum:"0" maximum:"24" doc:"An entry or a running clock longer than this is an exception."`
-	AllowPlannedTime    bool     `json:"allowPlannedTime" doc:"Entries may be recorded ahead of time, up to a year out. Planned time counts toward hours, overtime and payroll only as it passes, and a timesheet can't be submitted while its period still has some."`
+	Timezone            string      `json:"timezone" doc:"IANA time zone that days and workweeks are cut in for everyone who hasn't set their own." example:"America/Chicago"`
+	PayCycle            PayCycle    `json:"payCycle" enum:"weekly,biweekly,semimonthly,monthly"`
+	CycleAnchor         Date        `json:"cycleAnchor" format:"date" doc:"The first day of some weekly or biweekly pay period."`
+	WeekStart           int         `json:"weekStart" minimum:"0" maximum:"6" doc:"The day the workweek starts, for overtime: 0 is Sunday."`
+	OvertimeWeeklyHours float64     `json:"overtimeWeeklyHours" minimum:"0" maximum:"168" doc:"Hours in a workweek beyond which time is overtime. 0 turns overtime off."`
+	SubmitTimesheets    bool        `json:"submitTimesheets" doc:"People submit a timesheet each pay period, unless set otherwise for them. Someone who doesn't tracks time for reports only, and is left out of payroll."`
+	HolidayPay          bool        `json:"holidayPay" doc:"People are paid for company holidays, unless set otherwise for them."`
+	ApproveTimesheets   bool        `json:"approveTimesheets" doc:"A submitted timesheet waits for the person's manager or an admin."`
+	ApproveTimeOff      bool        `json:"approveTimeOff" doc:"Time off waits for the person's manager or an admin."`
+	RequireDescription  bool        `json:"requireDescription" doc:"Every time entry has a description."`
+	RequireProject      bool        `json:"requireProject" doc:"Every time entry names a project."`
+	LongEntryHours      float64     `json:"longEntryHours" exclusiveMinimum:"0" maximum:"24" doc:"An entry or a running clock longer than this is an exception."`
+	PlannedTime         PlannedTime `json:"plannedTime" enum:"off,today,year" doc:"How far ahead entries may be recorded: off, up to now; today, up to the end of the person's day; year, up to a year out. Planned time counts toward hours, overtime and payroll only as it passes, and a timesheet can't be submitted while its period still has some."`
 }
+
+// PlannedTime is how far ahead of now finished time may be recorded.
+type PlannedTime string
+
+// How far ahead time may be planned.
+const (
+	PlannedOff   PlannedTime = "off"   // up to now
+	PlannedToday PlannedTime = "today" // up to the end of the person's day
+	PlannedYear  PlannedTime = "year"  // up to a year out
+)
 
 // Location is the settings' time zone.
 func (s Settings) Location() *time.Location {

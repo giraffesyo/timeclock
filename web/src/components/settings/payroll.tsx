@@ -16,6 +16,7 @@ import { useSession } from '@/lib/session';
 import { dayToDate } from '@/lib/time';
 
 const CYCLES = ['weekly', 'biweekly', 'semimonthly', 'monthly'] as const satisfies readonly Settings['payCycle'][];
+const PLANNED = ['off', 'today', 'year'] as const satisfies readonly Settings['plannedTime'][];
 
 // 2023-01-01 was a Sunday, so day i of that week is weekday i.
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6].map((i) => dayToDate(`2023-01-0${i + 1}`));
@@ -38,7 +39,7 @@ function toDraft(s: Settings): Draft {
     approveTimeOff: s.approveTimeOff,
     requireProject: s.requireProject,
     requireDescription: s.requireDescription,
-    allowPlannedTime: s.allowPlannedTime,
+    plannedTime: s.plannedTime,
     overtime: String(s.overtimeWeeklyHours),
     longEntry: String(s.longEntryHours),
   };
@@ -77,7 +78,7 @@ export function PayrollSettings() {
     approveTimeOff: draft.approveTimeOff,
     requireProject: draft.requireProject,
     requireDescription: draft.requireDescription,
-    allowPlannedTime: draft.allowPlannedTime,
+    plannedTime: draft.plannedTime,
     longEntryHours: longEntry,
   };
   const valid =
@@ -100,7 +101,7 @@ export function PayrollSettings() {
     next.approveTimeOff !== settings.approveTimeOff ||
     next.requireProject !== settings.requireProject ||
     next.requireDescription !== settings.requireDescription ||
-    next.allowPlannedTime !== settings.allowPlannedTime ||
+    next.plannedTime !== settings.plannedTime ||
     next.longEntryHours !== settings.longEntryHours;
 
   // What the chosen cycle does, before it is saved.
@@ -243,12 +244,19 @@ export function PayrollSettings() {
               value={draft.requireDescription}
               onChange={(v) => set('requireDescription', v)}
             />
-            <SwitchRow
-              label={t('entries.allowPlannedTime')}
-              hint={draft.allowPlannedTime ? t('entries.allowPlannedTimeOn') : t('entries.allowPlannedTimeOff')}
-              value={draft.allowPlannedTime}
-              onChange={(v) => set('allowPlannedTime', v)}
-            />
+            <Field label={t('plannedTime.label')} hint={t(`plannedTime.${draft.plannedTime}Hint`)}>
+              <select
+                className={`${controlClass} sm:max-w-xs`}
+                value={draft.plannedTime}
+                onChange={(e) => set('plannedTime', e.target.value as Settings['plannedTime'])}
+              >
+                {PLANNED.map((p) => (
+                  <option key={p} value={p}>
+                    {t(`plannedTime.${p}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <Field label={t('entries.longEntry')} hint={t('entries.longEntryHint')} className="sm:max-w-xs">
               <input
                 type="number"

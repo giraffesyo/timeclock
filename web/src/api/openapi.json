@@ -2004,10 +2004,6 @@
             "readOnly": true,
             "type": "string"
           },
-          "allowPlannedTime": {
-            "description": "Entries may be recorded ahead of time, up to a year out. Planned time counts toward hours, overtime and payroll only as it passes, and a timesheet can't be submitted while its period still has some.",
-            "type": "boolean"
-          },
           "approveTimeOff": {
             "description": "Time off waits for the person's manager or an admin.",
             "type": "boolean"
@@ -2045,6 +2041,15 @@
               "biweekly",
               "semimonthly",
               "monthly"
+            ],
+            "type": "string"
+          },
+          "plannedTime": {
+            "description": "How far ahead entries may be recorded: off, up to now; today, up to the end of the person's day; year, up to a year out. Planned time counts toward hours, overtime and payroll only as it passes, and a timesheet can't be submitted while its period still has some.",
+            "enum": [
+              "off",
+              "today",
+              "year"
             ],
             "type": "string"
           },
@@ -2088,7 +2093,7 @@
           "requireDescription",
           "requireProject",
           "longEntryHours",
-          "allowPlannedTime"
+          "plannedTime"
         ],
         "type": "object"
       },
