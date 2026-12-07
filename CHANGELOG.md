@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.30.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.29.0...timeclock-v0.30.0) (2026-12-07)
+
+
+### Features
+
+* flag pay periods short of the expected hours ([#196](https://github.com/giraffesyo/timeclock/issues/196)) ([f887dae](https://github.com/giraffesyo/timeclock/commit/f887daeda41c5443d8b1eb9064ebbaa76a490152))
+
+
+### Bug Fixes
+
+* open a person's row menu without selecting them ([#195](https://github.com/giraffesyo/timeclock/issues/195)) ([5c59475](https://github.com/giraffesyo/timeclock/commit/5c5947528f1e4b8d73893dc027183775c5176211))
+
 ## [0.29.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.28.2...timeclock-v0.29.0) (2026-12-07)
 
 
