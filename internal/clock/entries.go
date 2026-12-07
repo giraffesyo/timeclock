@@ -123,12 +123,25 @@ const plannedHorizon = 366 * 24 * time.Hour
 // checkSpan refuses time that is locked or lies in the future. end is nil
 // for a running clock. Time may overlap other time: hours count it once.
 // Where the organization allows planned time, finished entries may lie
-// ahead; they count only as they pass.
+// ahead, to the end of the person's day or up to a year out; they count
+// only as they pass.
 func (s *Service) checkSpan(ctx context.Context, q querier, cfg Settings, personID string, start time.Time, end *time.Time) error {
+	var tz string
+	if err := q.QueryRow(ctx, `SELECT timezone FROM people WHERE id = $1 AND workspace_id = $W`, personID).Scan(&tz); err != nil {
+		return fmt.Errorf("read time zone: %w", err)
+	}
+	loc := cfg.LocationOf(Person{Timezone: tz})
 	now := s.now()
 	ahead := now.Add(time.Minute)
-	if end != nil && cfg.AllowPlannedTime {
-		ahead = now.Add(plannedHorizon)
+	if end != nil {
+		switch cfg.PlannedTime {
+		case PlannedToday:
+			if midnight := DateOf(now, loc).AddDays(1).In(loc); midnight.After(ahead) {
+				ahead = midnight
+			}
+		case PlannedYear:
+			ahead = now.Add(plannedHorizon)
+		}
 	}
 	if start.After(ahead) || (end != nil && end.After(ahead)) {
 		return ErrFuture.New("")
@@ -136,11 +149,6 @@ func (s *Service) checkSpan(ctx context.Context, q querier, cfg Settings, person
 	if end != nil && !end.After(start) {
 		return invalidField("endedAt", "must be after startedAt")
 	}
-	var tz string
-	if err := q.QueryRow(ctx, `SELECT timezone FROM people WHERE id = $1 AND workspace_id = $W`, personID).Scan(&tz); err != nil {
-		return fmt.Errorf("read time zone: %w", err)
-	}
-	loc := cfg.LocationOf(Person{Timezone: tz})
 	last := now
 	if end != nil {
 		last = *end

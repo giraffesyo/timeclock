@@ -41,7 +41,7 @@ export function PeriodNav({
 }: {
   period: Period;
   today: Day;
-  /** Periods ahead can be shown, up to a year out: where planned time is allowed. */
+  /** Periods ahead can be shown, up to a year out: where planned time is allowed that far. */
   ahead?: boolean;
   /** Called with a day in the period to show, or undefined for the current one. */
   onChange: (day: Day | undefined) => void;

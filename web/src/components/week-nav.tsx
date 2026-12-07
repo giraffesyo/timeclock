@@ -19,7 +19,7 @@ export function WeekNav({
   ahead,
 }: {
   week: Day[];
-  /** Weeks ahead can be shown, up to a year out: where planned time is allowed. */
+  /** Weeks ahead can be shown, up to a year out: where planned time is allowed that far. */
   ahead?: boolean;
   /** Called with a day in the week to show, or undefined for this week. */
   onChange: (day: Day | undefined) => void;

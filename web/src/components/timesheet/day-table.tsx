@@ -101,8 +101,8 @@ export function DayTable({
               const weekend = weekday === 0 || weekday === 6;
               const isOpen = open.has(d.day);
               const dayEntries = byDay.get(d.day) ?? [];
-              // Days ahead stay closed, unless the organization allows planned time.
-              const future = d.day > today && !settings.allowPlannedTime;
+              // Days ahead stay closed, unless the organization allows planned time a year out.
+              const future = d.day > today && settings.plannedTime !== 'year';
               const longDate = format.dateTime(date, { weekday: 'long', month: 'long', day: 'numeric' });
               const rowId = `day-${d.day}`;
               return (
