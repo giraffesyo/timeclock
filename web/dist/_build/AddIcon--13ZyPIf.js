@@ -1,0 +1,1 @@
+import{C as e}from"./field-DZ_k-0K7.js";var t=e(`M8 3v10M3 8h10`);export{t};
