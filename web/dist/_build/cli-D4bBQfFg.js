@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./cli-BXRueAYU.js","./useQuery-D9fyU3in.js","./field-DZ_k-0K7.js","./auth-page-CFeN9AyU.js","./nav-icons-fheno5TM.js","./accounts-Bfh-xnFx.js"])))=>i.map(i=>d[i]);
+import{n as e,r as t,t as n}from"./preload-helper-BwRS4pgi.js";var r=t(`/cli`)({component:e(()=>n(()=>import(`./cli-BXRueAYU.js`),__vite__mapDeps([0,1,2,3,4,5]),import.meta.url),`component`),validateSearch:e=>({request:typeof e.request==`string`?e.request:void 0,user_code:typeof e.user_code==`string`?e.user_code:void 0})});export{r as t};
