@@ -30,9 +30,11 @@ type HolidayDayInput struct {
 	Hours float64 `json:"hours,omitempty" minimum:"0" maximum:"24" doc:"Paid hours on the day. Absent or 0 pays 8."`
 }
 
-// holidayEligible is whether a person (aliased p) is paid for holidays:
-// active, with their own choice or else the workspace's.
-const holidayEligible = `p.active AND coalesce(p.holiday_pay, (SELECT holiday_pay FROM settings WHERE settings.workspace_id = p.workspace_id))`
+// holidayEligible is whether a person (aliased p) is paid for a holiday on
+// the day $1: active, started by then, and with their own choice or else the
+// workspace's.
+const holidayEligible = `p.active AND (p.start_date IS NULL OR p.start_date <= $1)
+	AND coalesce(p.holiday_pay, (SELECT holiday_pay FROM settings WHERE settings.workspace_id = p.workspace_id))`
 
 // Holidays lists the company's holidays by their first day.
 func (s *Service) Holidays(ctx context.Context) ([]Holiday, error) {

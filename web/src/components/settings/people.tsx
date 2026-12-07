@@ -14,7 +14,7 @@ import {
 } from '@parallelworks/ui/list';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 import { Button } from '@/components/button';
 import { Empty, ErrorNote, Loading, Panel } from '@/components/page';
 import { PersonIdentity } from '@/components/person-identity';
@@ -31,6 +31,7 @@ import {
   useUpdatePeople,
 } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import { dayToDate } from '@/lib/time';
 
 /** Something to do to a group of people, shown in the menu and the selection bar. */
 interface Action {
@@ -103,6 +104,7 @@ function PersonRow({
   onEdit: () => void;
 }) {
   const t = useTranslations('settings.people');
+  const format = useFormatter();
   const { settings, info } = useSession();
   const goTo = useListNavigate();
   const effectiveManagerId = person.managerOverrideId || person.directoryManagerId;
@@ -166,6 +168,9 @@ function PersonRow({
         {person.timeOffPayOverride == null && <span className="text-muted-foreground"> · {t('byDefault')}</span>}
       </>
     ),
+    startDate: person.startDate
+      ? format.dateTime(dayToDate(person.startDate), { month: 'short', day: 'numeric', year: 'numeric' })
+      : t('notSet'),
     payrollId: person.payrollId || t('notSet'),
     active: person.active ? t('active') : t('inactive'),
   };
@@ -226,6 +231,7 @@ export function People() {
       // Off until shown from the Display menu, so the table fits without scrolling.
       { key: 'holidayPay', label: t('columns.holidayPay'), priority: 'low', defaultHidden: true },
       { key: 'timeOffPay', label: t('columns.timeOffPay'), priority: 'low', defaultHidden: true },
+      { key: 'startDate', label: t('columns.startDate'), priority: 'low', defaultHidden: true },
       { key: 'payrollId', label: t('columns.payrollId'), priority: 'low' },
       { key: 'active', label: t('columns.active'), priority: 'medium' },
     ],
@@ -286,6 +292,7 @@ export function People() {
         submitsTimesheets: p.submitsTimesheetsOverride,
         holidayPay: p.holidayPayOverride,
         timeOffPay: p.timeOffPayOverride,
+        startDate: p.startDate,
         ...patch,
       })),
       {
@@ -642,6 +649,7 @@ export function People() {
         <li>{t('notes.timesheets')}</li>
         <li>{t('notes.holidayPay')}</li>
         <li>{t('notes.timeOffPay')}</li>
+        <li>{t('notes.startDate')}</li>
         <li>{t('notes.active')}</li>
       </ul>
     </>

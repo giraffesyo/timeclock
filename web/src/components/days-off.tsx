@@ -30,13 +30,20 @@ export interface DaysOff {
 /** Whether a day off is paid: a holiday they're paid for, or paid time off that's approved or needed no approval. */
 const counts = (d: DayOff) => d.paid && (d.kind === 'holiday' || d.item.status === 'approved');
 
-/** Whether a person is paid for holidays and for time off; without an id, the caller. */
+/**
+ * Whether a person is paid for holidays and for time off, and their first day,
+ * before which holidays don't pay them; without an id, the caller.
+ */
 function usePay(personId?: string) {
   const me = useSession();
   const other = !!personId && personId !== me.person.id;
   const people = usePeople(other && (me.admin || me.manager));
   const person = other ? people.data?.find((p) => p.id === personId) : me.person;
-  return { holiday: person?.holidayPay ?? true, timeOff: person?.timeOffPay ?? true };
+  return {
+    holiday: person?.holidayPay ?? true,
+    timeOff: person?.timeOffPay ?? true,
+    start: person?.startDate ?? null,
+  };
 }
 
 /**
@@ -61,8 +68,10 @@ export function useDaysOff(days: Day[], personId?: string): DaysOff {
     else byDay.set(day, [item]);
   };
   for (const h of holidays.data ?? []) {
-    for (const d of h.days ?? [])
-      add(d.day, { kind: 'holiday', key: `holiday-${h.id}-${d.day}`, name: h.name, hours: d.hours, paid: pay.holiday });
+    for (const d of h.days ?? []) {
+      const paid = pay.holiday && (!pay.start || d.day >= pay.start);
+      add(d.day, { kind: 'holiday', key: `holiday-${h.id}-${d.day}`, name: h.name, hours: d.hours, paid });
+    }
   }
   const shown = (timeOff.data ?? [])
     .filter((t) => t.status !== 'rejected')

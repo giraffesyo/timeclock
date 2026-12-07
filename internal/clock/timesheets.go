@@ -116,7 +116,7 @@ func summarize(ctx context.Context, q querier, cfg Settings, p Person, period Pe
 			Day: d, Regular: Hours(h.Regular), Overtime: Hours(h.Overtime), Vacation: vacation[d], Sick: sick[d],
 			UnpaidTimeOff: unpaid[d], HolidayName: holidayNames[d],
 		}
-		if paid {
+		if paid && p.Started(d) {
 			day.Holiday = holidays[d].Hours
 		}
 		out.Days = append(out.Days, day)
