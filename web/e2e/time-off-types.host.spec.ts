@@ -92,7 +92,7 @@ for (const mobile of [false, true]) {
     const panel = admin.locator('section', { has: admin.getByRole('heading', { name: 'Time off types' }) });
     await panel.getByRole('button', { name: 'Add type' }).click();
     const dialog = admin.getByRole('dialog', { name: 'Add a time off type' });
-    await dialog.getByLabel('Name').fill('Parental leave');
+    await dialog.getByLabel('Name').fill('Extended leave');
     const outside = dialog.getByRole('group', { name: 'Paid as' }).getByRole('button', { name: 'Outside export' });
     await outside.click();
     await expect(outside).toHaveAttribute('aria-pressed', 'true');
@@ -106,23 +106,20 @@ for (const mobile of [false, true]) {
     });
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(panel.getByRole('listitem').filter({ hasText: 'Parental leave' })).toContainText('Outside the export');
+    await expect(panel.getByRole('listitem').filter({ hasText: 'Extended leave' })).toContainText('Outside the export');
 
     // Two days of it, approved: tracked on the timesheet, in neither column, nor the export.
     const { types } = await api(ada, 'get', '/time-off-types');
-    const leave = types.find((t: { name: string }) => t.name === 'Parental leave');
-    const recorded = (
-      await api(ada, 'post', '/time-off', { typeId: leave.id, from: day(1), to: day(2), hours: 8 })
-    ).timeOff;
+    const leave = types.find((t: { name: string }) => t.name === 'Extended leave');
+    const recorded = (await api(ada, 'post', '/time-off', { typeId: leave.id, from: day(1), to: day(2), hours: 8 }))
+      .timeOff;
     for (const t of recorded) await api(admin, 'post', `/time-off/${t.id}/decision`, { approve: true });
     expect(await api(ada, 'get', `/timesheet?day=${day(1)}`)).toMatchObject({
       separateTimeOff: 16,
       vacation: 0,
       sick: 0,
     });
-    const csv = await (
-      await admin.request.get(`/timeclock/api/v1/reports/payroll.csv?day=${day(1)}&all=true`)
-    ).text();
+    const csv = await (await admin.request.get(`/timeclock/api/v1/reports/payroll.csv?day=${day(1)}&all=true`)).text();
     const row = csv.split('\n').find((line) => line.includes(person.name.split(' ').at(-1)));
     expect(row?.split(',').slice(-2)).toEqual(['0.00', '0.00']);
 

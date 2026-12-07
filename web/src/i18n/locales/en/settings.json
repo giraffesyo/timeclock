@@ -108,7 +108,7 @@
     "paysAsLocked": "Time off of this type is recorded, so this can’t change. Add a new type to pay it another way.",
     "paidAs": "Paid as {kind}",
     "paidSeparately": "Outside the export",
-    "separateHint": "For leave paid under a payroll policy of its own, such as parental leave. It’s tracked and shown on timesheets, but it isn’t PTO or sick time, and it isn’t in the payroll export.",
+    "separateHint": "For leave paid under a payroll policy of its own. It’s tracked and shown on timesheets, but it isn’t PTO or sick time, and it isn’t in the payroll export.",
     "archived": "Archived",
     "edit": "Edit",
     "editFor": "Edit {name}",

@@ -10,7 +10,7 @@ func TestTimeOffPaidSeparately(t *testing.T) {
 	f := newFixture(t)
 	f.settings(func(s *Settings) { s.RequireProject, s.ApproveTimeOff, s.HolidayPay = false, false, false })
 	ctx := t.Context()
-	leave, err := f.SaveTimeOffType(ctx, f.admin, uuid.Nil, TimeOffTypeInput{Name: "Family leave", PaysAs: Separate})
+	leave, err := f.SaveTimeOffType(ctx, f.admin, uuid.Nil, TimeOffTypeInput{Name: "Extended leave", PaysAs: Separate})
 	if err != nil || leave.PaysAs != Separate {
 		t.Fatalf("leave = %+v, %v", leave, err)
 	}
@@ -48,7 +48,7 @@ func TestTimeOffPaidSeparately(t *testing.T) {
 	}
 
 	// Its pay is fixed once used, like any type's.
-	_, err = f.SaveTimeOffType(ctx, f.admin, leave.ID, TimeOffTypeInput{Name: "Family leave", PaysAs: Vacation})
+	_, err = f.SaveTimeOffType(ctx, f.admin, leave.ID, TimeOffTypeInput{Name: "Extended leave", PaysAs: Vacation})
 	wantProblem(t, err, ErrTimeOffTypeUsed.Code)
 
 	// Someone without time off pay takes it the same way: it isn't theirs to be paid.
