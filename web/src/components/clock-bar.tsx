@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'use-intl';
 import { useProjectName } from '@/components/project-select';
 import { basePath } from '@/lib/base';
-import type { Entry } from '@/lib/queries';
+import { type Entry, useFavorites } from '@/lib/queries';
 import { useZone } from '@/lib/zone';
 
 /** The page's clock: the same one a host application shows. */
@@ -32,6 +32,7 @@ export function ClockBar() {
   const projectName = useProjectName();
   const zone = useZone();
   const client = useQueryClient();
+  const favorites = useFavorites();
 
   const failures: Record<ClockAction, string> = {
     start: t('inFailed'),
@@ -46,7 +47,17 @@ export function ClockBar() {
       <div className="min-h-14 px-3 py-2">
         <Bar
           store={clock}
+          favorites={favorites.data ?? []}
+          favoritesStatus={
+            favorites.isPending ? t('loadingFavorites') : favorites.isError ? t('favoritesUnavailable') : undefined
+          }
+          onFavoriteError={(err) => toast.error(errorMessage(asApiError(err)), { title: t('favoriteFailed') })}
           labels={{
+            favorites: t('favorites'),
+            searchWork: t('searchWork'),
+            emptyFavorites: t('emptyFavorites'),
+            noWorkMatch: t('noWorkMatch'),
+            favoriteHint: t('favoriteHint'),
             clock: t('label'),
             notePlaceholder: t('notePlaceholder'),
             noteLabel: t('noteLabel'),

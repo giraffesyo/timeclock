@@ -100,7 +100,8 @@ test('a submitted week stays read-only for the manager, and others are refused',
   // Someone who isn't their manager sees an error, not their own week in its place.
   await stranger.api.entry('Acme / Platform', week.at(1, '09:00'), week.at(1, '10:00'), 'Stranger time');
   await stranger.page.goto(`/?person=${me.id}&day=${week.day(1)}&view=list`);
-  await expect(stranger.page.getByText('Couldn’t load this week’s time.')).toBeVisible();
-  await expect(stranger.page.getByText('Locked work')).toHaveCount(0);
-  await expect(stranger.page.getByText('Stranger time')).toHaveCount(0);
+  const weekView = stranger.page.getByRole('main');
+  await expect(weekView.getByText('Couldn’t load this week’s time.')).toBeVisible();
+  await expect(weekView.getByText('Locked work')).toHaveCount(0);
+  await expect(weekView.getByText('Stranger time')).toHaveCount(0);
 });

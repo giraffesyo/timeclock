@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -401,6 +402,8 @@ type recentWorkBody struct {
 }
 
 func registerEntries(a huma.API, d Deps) {
+	registerFavorites(a, d)
+
 	huma.Register(a, op(http.MethodPost, "/clock/in", "clock-in", "Start the caller's clock", "Clock"),
 		func(ctx context.Context, in *struct {
 			Body struct {
@@ -519,6 +522,24 @@ func registerEntries(a huma.API, d Deps) {
 				return nil, err
 			}
 			return &entryBody{out}, nil
+		})
+
+	huma.Register(a, op(http.MethodPost, "/entries/{id}/split", "split-entry", "Split a finished entry", "Entries"),
+		func(ctx context.Context, in *struct {
+			ID   uuid.UUID `path:"id"`
+			Body struct {
+				SplitAt time.Time `json:"splitAt" doc:"A time strictly between the start and end of the entry, stored to microsecond precision."`
+			}
+		}) (*struct{ Body clock.SplitEntryResult }, error) {
+			actor, err := d.actor(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out, err := d.clock(ctx).SplitEntry(ctx, actor, in.ID, in.Body.SplitAt)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body clock.SplitEntryResult }{out}, nil
 		})
 
 	huma.Register(a, op(http.MethodDelete, "/entries/{id}", "delete-entry", "Delete an entry", "Entries"),

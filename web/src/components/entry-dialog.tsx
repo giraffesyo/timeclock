@@ -8,8 +8,10 @@ import { createPortal } from 'react-dom';
 import { useFormatter, useTranslations } from 'use-intl';
 import { Button, buttonClass } from '@/components/button';
 import { clock, useContinue } from '@/components/clock-bar';
+import { useEntrySecondaryActions } from '@/components/entry-action-menu';
 import { ErrorNote } from '@/components/page';
 import { ProjectSelect, useProjectName } from '@/components/project-select';
+import { SplitEntryDialog } from '@/components/split-entry-dialog';
 import { type Entry, useDeleteEntry, useSaveEntry } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { addDays, at, type Day, dayOf, daysApart, hoursMinutes, timeInput } from '@/lib/time';
@@ -54,8 +56,22 @@ export function EntryDialog({
   /** Told what was saved, before the dialog closes. */
   onSaved?: (saved: Entry) => void;
 }) {
+  const [splitting, setSplitting] = useState<Entry | null>(null);
+  if (!open) return null;
+  // Replace the editor: after splitting, its fields would describe the old span.
+  if (splitting) {
+    return (
+      <SplitEntryDialog
+        entry={splitting}
+        onClose={() => {
+          setSplitting(null);
+          onClose();
+        }}
+      />
+    );
+  }
   // A fresh form per entry: remounting on the key resets every field.
-  return open ? (
+  return (
     <Form
       key={entry?.id ?? `new-${day}-${start}-${end}`}
       onClose={onClose}
@@ -67,8 +83,9 @@ export function EntryDialog({
       about={note ?? ''}
       anchor={anchor}
       onSaved={onSaved}
+      onSplit={() => setSplitting(entry ?? null)}
     />
-  ) : null;
+  );
 }
 
 function Form({
@@ -81,6 +98,7 @@ function Form({
   about,
   anchor,
   onSaved,
+  onSplit,
 }: {
   onClose: () => void;
   entry?: Entry;
@@ -91,6 +109,7 @@ function Form({
   about: string;
   anchor?: HTMLElement | null;
   onSaved?: (saved: Entry) => void;
+  onSplit: () => void;
 }) {
   const t = useTranslations('entry');
   const tc = useTranslations('common');
@@ -187,6 +206,7 @@ function Form({
     }
   };
 
+  const secondaryActions = useEntrySecondaryActions(entry, onSplit);
   const actions = entry && (
     <>
       {/* Starting again runs your clock, so only from your own time. */}
@@ -238,6 +258,18 @@ function Form({
           <MoreIcon aria-hidden className="!size-5" />
         </MenuButton>
         <MenuItems modal={false} className="popover absolute left-0 top-full z-10 mt-1 min-w-40 p-1 focus:outline-none">
+          {secondaryActions.map((action) => (
+            <MenuItem key={action.label} disabled={action.disabled}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm data-focus:bg-muted disabled:opacity-50 [&>svg]:size-4"
+                onClick={action.onClick}
+              >
+                {action.icon}
+                {action.label}
+              </button>
+            </MenuItem>
+          ))}
           <MenuItem>
             <button
               type="button"

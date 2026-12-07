@@ -25,6 +25,10 @@ export interface RecentWork {
   projectId?: string;
 }
 
+export interface Favorite extends RecentWork {
+  id: string;
+}
+
 export interface ClockState {
   /**
    * `loading` until the first answer; `signed-out` when Timeclock doesn't
@@ -101,6 +105,7 @@ export interface ClockStore {
   saveTimes(times: { startedAt: string; endedAt?: string; note?: string }): Promise<Entry>;
   /** Starts the clock on what an entry was about; a running clock moves to it. */
   resume(entry: Pick<Entry, 'projectId' | 'note'>): Promise<Entry>;
+  activateFavorite?(id: string): Promise<Entry>;
 }
 
 const initial: ClockState = {
@@ -256,6 +261,7 @@ export function createClock(options: ClockOptions = {}): ClockStore {
       );
     },
     resume: (entry) => (state.running ? store.switchTo(entry) : store.start(entry)),
+    activateFavorite: (id) => change(() => call('POST', `/clock/favorites/${encodeURIComponent(id)}/activate`)),
   };
   return store;
 }

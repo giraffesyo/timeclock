@@ -18,6 +18,10 @@
       "body": "Submit your time for {period}."
     }
   },
+  "entry": {
+    "splitRunning": "Clock out before splitting a running entry.",
+    "splitOutside": "Choose a time strictly between the start and end of the entry."
+  },
   "period": {
     "range": "{start} – {end}"
   },

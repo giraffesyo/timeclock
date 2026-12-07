@@ -356,6 +356,31 @@
   button.tl-body {
     cursor: pointer;
   }
+  /* More stays in the block's corner, clear of its center and resize grips. */
+  .tl-entry-menu {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    width: min(1.5rem, 40%);
+    height: min(1.5rem, 100%);
+    overflow: clip;
+    border-radius: inherit;
+    cursor: pointer;
+  }
+  .tl-entry-menu > svg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(0.9375rem, 100%);
+    height: 0.9375rem;
+    translate: -50% -50%;
+  }
+  .tl-entry-menu:is(:hover, [aria-expanded="true"]) {
+    background-color: color-mix(in oklab, currentcolor 14%, transparent);
+  }
+  .tl-block-actions .tl-body {
+    padding-inline-end: min(1.5rem, 40%);
+  }
   .tl-text {
     display: none;
     min-width: 0;
@@ -657,6 +682,16 @@
   .tl-across .tl-handle::after {
     width: 3px;
     height: 1.25rem;
+  }
+  .tl:not(.tl-across) .tl-block-actions .tl-handle-start {
+    inset-inline-end: min(1.5rem, 40%);
+  }
+  .tl-across .tl-entry-menu {
+    inset-inline-end: min(0.5rem, 20%);
+    height: min(1.5rem, 45%);
+  }
+  .tl-across .tl-block-actions .tl-body {
+    padding-inline-end: min(2rem, 60%);
   }
   .tl-block:is(:hover, :focus-within, .tl-held) .tl-handle::after {
     opacity: 0.55;

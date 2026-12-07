@@ -19,6 +19,7 @@ import {
   type ClockStore,
   clockFor,
   type Entry,
+  type Favorite,
   matchingWork,
   type Project,
   projectHue,
@@ -54,6 +55,7 @@ export interface Clock extends ClockState {
   stop: () => Promise<Entry>;
   /** Starts the clock on what an entry was about; a running clock moves to it. */
   resume: (entry: Pick<Entry, 'projectId' | 'note'>) => Promise<Entry>;
+  activateFavorite?: (favorite: Favorite) => Promise<Entry>;
   /**
    * What the person tracked before that fits the note so far, the latest
    * first: only work on projects that still take time, and not what the
@@ -88,6 +90,7 @@ export function useClock(options: UseClockOptions = {}): Clock {
   };
   const projectId = running ? (running.projectId ?? '') : current.projectId;
   const suggestions = matchingWork(state, note, projectId);
+  const activateFavorite = store.activateFavorite;
   return {
     ...state,
     store,
@@ -115,6 +118,14 @@ export function useClock(options: UseClockOptions = {}): Clock {
       return store.stop();
     },
     resume: (entry) => store.resume(entry),
+    activateFavorite: activateFavorite
+      ? async (favorite) => {
+          const next = await activateFavorite.call(store, favorite.id);
+          // The same favorite may return the same stretch. Replace any draft anyway.
+          setDraft({ stretch: next.id, note: next.note, projectId: '' });
+          return next;
+        }
+      : undefined,
     suggestions,
     suggest: async (work) => {
       setDraft({ ...current, note: work.note, projectId: work.projectId ?? '' });
@@ -792,6 +803,244 @@ export function useSuggestions({
   };
 }
 
+// --- Favorites and recent work ---
+
+interface WorkPickerLabels {
+  favorites: string;
+  searchWork: string;
+  emptyFavorites: string;
+  noWorkMatch: string;
+  favoriteHint: string;
+}
+
+function WorkPicker({
+  favorites,
+  recent,
+  projects,
+  disabled,
+  status,
+  labels,
+  onFavorite,
+  onRecent,
+}: {
+  favorites: Favorite[];
+  recent: RecentWork[];
+  projects: Project[];
+  disabled: boolean;
+  status?: string;
+  labels: WorkPickerLabels & { suggestions: string };
+  onFavorite: (favorite: Favorite) => void;
+  onRecent: (work: RecentWork) => void;
+}) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [cursor, setCursor] = useState(-1);
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const byId = new Map(projects.map((p) => [p.id, p]));
+  const matches = (work: RecentWork) => {
+    const project = work.projectId ? byId.get(work.projectId) : undefined;
+    if (work.projectId && !project) return false;
+    const label = `${work.note} ${project ? projectLabel(project) : ''}`.toLowerCase();
+    return words.every((word) => label.includes(word));
+  };
+  const workKey = ({ projectId, note }: RecentWork) => JSON.stringify([projectId || null, note.trim()]);
+  const pinned = favorites.filter(matches);
+  const pinnedKeys = new Set(pinned.map(workKey));
+  const past = recent.filter((work) => matches(work) && !pinnedKeys.has(workKey(work))).slice(0, 8);
+  const options = [...pinned, ...past];
+  const at = Math.min(cursor, options.length - 1);
+  const list = `${id}-list`;
+
+  useLayoutEffect(() => {
+    trigger.current?.setAttribute('popovertarget', id);
+  }, [id]);
+  useLayoutEffect(() => {
+    const el = panel.current;
+    const button = trigger.current;
+    if (!open || !el || !button) return;
+    const position = () => {
+      const rect = button.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const bottom = viewport ? viewport.height + viewport.offsetTop : window.innerHeight;
+      const top = viewport?.offsetTop ?? 0;
+      const below = bottom - rect.bottom - 12;
+      const above = rect.top - top - 12;
+      const down = below >= Math.min(el.scrollHeight, 310) || below >= above;
+      el.style.maxHeight = `${Math.max(0, down ? below : above)}px`;
+      el.style.left = `${Math.max(8, Math.min(rect.right - el.offsetWidth, window.innerWidth - el.offsetWidth - 8))}px`;
+      el.style.top = `${down ? rect.bottom + 4 : Math.max(top + 8, rect.top - el.offsetHeight - 4)}px`;
+    };
+    position();
+    el.querySelector('input')?.focus({ preventScroll: true });
+    const resize = new ResizeObserver(position);
+    resize.observe(el);
+    window.addEventListener('resize', position);
+    window.visualViewport?.addEventListener('resize', position);
+    return () => {
+      resize.disconnect();
+      window.removeEventListener('resize', position);
+      window.visualViewport?.removeEventListener('resize', position);
+    };
+  }, [open]);
+
+  const pick = (index: number) => {
+    if (disabled || !options[index]) return;
+    panel.current?.hidePopover();
+    trigger.current?.focus();
+    const favorite = pinned[index];
+    if (favorite) onFavorite(favorite);
+    else onRecent(options[index]);
+  };
+  const row = (work: RecentWork, i: number) => {
+    const project = work.projectId ? byId.get(work.projectId) : undefined;
+    const caption = project ? projectLabel(project) : '';
+    return (
+      // biome-ignore lint/a11y/useKeyWithClickEvents: the search field holds focus and handles the keys
+      <div
+        key={JSON.stringify([work.projectId, work.note])}
+        id={`${list}-${i}`}
+        role="option"
+        tabIndex={-1}
+        aria-selected={at === i}
+        className={cx('tc-option', 'tc-work-option', at === i && 'tc-option-active')}
+        onPointerMove={(e) => {
+          if (e.pointerType === 'mouse') setCursor(i);
+        }}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => pick(i)}
+      >
+        <ProjectDot projectId={work.projectId} />
+        <span className="tc-work-copy">
+          <span className="tc-option-name" title={work.note || caption}>
+            {work.note || caption}
+          </span>
+          {work.note && caption && (
+            <span className="tc-work-project tc-option-name" title={caption}>
+              {caption}
+            </span>
+          )}
+        </span>
+      </div>
+    );
+  };
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="tc-work-button"
+        title={labels.favorites}
+        aria-label={labels.favorites}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={id}
+        disabled={disabled}
+      >
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        >
+          <path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z" />
+        </svg>
+      </button>
+      <div
+        ref={panel}
+        id={id}
+        popover="auto"
+        role="dialog"
+        aria-label={labels.favorites}
+        className="tc-popover tc-work"
+        onToggle={(e) => {
+          if (e.target !== e.currentTarget) return;
+          setOpen(e.newState === 'open');
+          if (e.newState === 'closed') {
+            setQuery('');
+            setCursor(-1);
+          }
+        }}
+      >
+        <input
+          className="tc-search"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls={list}
+          aria-activedescendant={at >= 0 ? `${list}-${at}` : undefined}
+          aria-label={labels.searchWork}
+          placeholder={labels.searchWork}
+          value={query}
+          autoComplete="off"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setCursor(-1);
+          }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (!options.length) return;
+              const next =
+                e.key === 'ArrowDown'
+                  ? Math.min(at + 1, options.length - 1)
+                  : at < 0
+                    ? options.length - 1
+                    : Math.max(at - 1, 0);
+              setCursor(next);
+              document.getElementById(`${list}-${next}`)?.scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              if (at >= 0 || words.length > 0) pick(Math.max(at, 0));
+            } else if (e.key === 'Tab') {
+              panel.current?.hidePopover();
+              trigger.current?.focus();
+            }
+          }}
+        />
+        <div id={list} role="listbox" aria-label={labels.searchWork} className="tc-options">
+          {(pinned.length > 0 || !words.length) && (
+            // biome-ignore lint/a11y/useSemanticElements: listbox options use an ARIA group, not a form fieldset
+            <div role="group" aria-label={labels.favorites} aria-describedby={`${id}-favorite-hint`}>
+              <div className="tc-work-heading">
+                <span aria-hidden>{labels.favorites}</span>
+                <span id={`${id}-favorite-hint`} className="tc-muted tc-work-heading-hint">
+                  {labels.favoriteHint}
+                </span>
+              </div>
+              {pinned.map(row)}
+              {!pinned.length && (
+                <p className="tc-work-empty" role="status">
+                  {status ?? labels.emptyFavorites}
+                </p>
+              )}
+            </div>
+          )}
+          {past.length > 0 && (
+            // biome-ignore lint/a11y/useSemanticElements: listbox options use an ARIA group, not a form fieldset
+            <div role="group" aria-label={labels.suggestions}>
+              <div className="tc-work-heading" aria-hidden>
+                {labels.suggestions}
+              </div>
+              {past.map((work, i) => row(work, pinned.length + i))}
+            </div>
+          )}
+          {words.length > 0 && !options.length && (
+            <p className="tc-work-empty" role="status">
+              {labels.noWorkMatch}
+            </p>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
 // --- The bar ---
 
 export interface ClockBarLabels extends ProjectPickerLabels {
@@ -825,8 +1074,13 @@ export interface ClockBarLabels extends ProjectPickerLabels {
   nextMonth: string;
 }
 
-const barLabels: ClockBarLabels = {
+const barLabels: ClockBarLabels & WorkPickerLabels = {
   ...pickerLabels,
+  favorites: 'Favorites',
+  searchWork: 'Search work',
+  emptyFavorites: 'Pin work from an entry’s actions to find it here.',
+  noWorkMatch: 'No work matches your search.',
+  favoriteHint: 'Starts or switches the clock',
   clock: 'Clock',
   notePlaceholder: 'What are you working on?',
   noteLabel: 'What you are working on',
@@ -867,9 +1121,16 @@ export function ClockBar({
   onError,
   onSwitched,
   onChanged,
+  favorites,
+  favoritesStatus,
+  onFavoriteError,
 }: UseClockOptions & {
-  labels?: Partial<ClockBarLabels>;
+  labels?: Partial<ClockBarLabels & WorkPickerLabels>;
   className?: string;
+  /** Pass favorites to show the work picker. Omit for hosts without favorites. */
+  favorites?: Favorite[];
+  favoritesStatus?: string;
+  onFavoriteError?: (error: unknown) => void;
   /** Called when Timeclock refuses something, to tell the person. */
   onError?: (error: ClockError | unknown, action: ClockAction) => void;
   /** Called when the running clock moved to another project, with the new stretch. */
@@ -1019,40 +1280,69 @@ export function ClockBar({
         pressed.current = false;
       }}
     >
-      <input
-        ref={noteField}
-        className="tc-note"
-        value={clock.note}
-        {...suggestions.fieldProps}
-        autoComplete="off"
-        placeholder={clock.locked ? labels.locked : labels.notePlaceholder}
-        aria-label={labels.noteLabel}
-        disabled={clock.locked}
-        aria-required={!!running && clock.requireDescription}
-        aria-invalid={!!stopError && missingDescription}
-        aria-describedby={stopError && missingDescription ? errorId : undefined}
-        maxLength={2000}
-        onChange={(e) => {
-          clock.setNote(e.target.value);
-          suggestions.open();
-        }}
-        // A stopped clock offers what was tracked before as soon as the note
-        // is chosen; a running one waits until its note is changed.
-        onFocus={running ? undefined : suggestions.open}
-        onBlur={(e) => {
-          suggestions.close();
-          if (running) leaveNote(e);
-        }}
-        onKeyDown={(e) => {
-          if (suggestions.keyDown(e)) return;
-          // While the clock runs, Enter is done with the note; it doesn't stop the clock.
-          if (running && e.key === 'Enter') {
-            e.preventDefault();
-            e.currentTarget.blur();
-          }
-        }}
-      />
-      {suggestions.list}
+      <div className="tc-work-field">
+        <input
+          ref={noteField}
+          className="tc-note"
+          value={clock.note}
+          {...suggestions.fieldProps}
+          autoComplete="off"
+          placeholder={clock.locked ? labels.locked : labels.notePlaceholder}
+          aria-label={labels.noteLabel}
+          disabled={clock.locked}
+          aria-required={!!running && clock.requireDescription}
+          aria-invalid={!!stopError && missingDescription}
+          aria-describedby={stopError && missingDescription ? errorId : undefined}
+          maxLength={2000}
+          onChange={(e) => {
+            clock.setNote(e.target.value);
+            suggestions.open();
+          }}
+          // A stopped clock offers what was tracked before as soon as the note
+          // is chosen; a running one waits until its note is changed.
+          onFocus={running ? undefined : suggestions.open}
+          onBlur={(e) => {
+            suggestions.close();
+            if (running) leaveNote(e);
+          }}
+          onKeyDown={(e) => {
+            if (suggestions.keyDown(e)) return;
+            // While the clock runs, Enter is done with the note; it doesn't stop the clock.
+            if (running && e.key === 'Enter') {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+        />
+        {suggestions.list}
+        {favorites && clock.activateFavorite && (
+          <WorkPicker
+            favorites={favorites}
+            recent={clock.recent}
+            projects={clock.projects}
+            disabled={clock.locked || clock.busy}
+            status={favoritesStatus}
+            labels={labels}
+            onFavorite={(favorite) => {
+              clock.activateFavorite?.(favorite).then(
+                (next) => {
+                  setStopAttempt(null);
+                  if (running?.id !== next.id) onChanged?.();
+                },
+                (err) => {
+                  if (onFavoriteError) onFavoriteError(err);
+                  else onError?.(err, running ? 'switch' : 'start');
+                },
+              );
+            }}
+            onRecent={(work) => {
+              clock.suggest(work).then((next) => {
+                if (next) onChanged?.();
+              }, failed('note'));
+            }}
+          />
+        )}
+      </div>
       <ProjectPicker
         className="tc-bar-picker"
         projects={clock.projects}

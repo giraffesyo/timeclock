@@ -6,12 +6,14 @@ import cli from './cli.json'
 import clock from './clock.json'
 import common from './common.json'
 import entry from './entry.json'
+import entryActions from './entryActions.json'
 import integrations from './integrations.json'
 import manage from './manage.json'
 import overview from './overview.json'
 import reports from './reports.json'
 import settings from './settings.json'
 import shell from './shell.json'
+import splitEntry from './splitEntry.json'
 import team from './team.json'
 import timeOff from './timeOff.json'
 import timeline from './timeline.json'
@@ -29,12 +31,14 @@ export default {
   clock,
   common,
   entry,
+  entryActions,
   integrations,
   manage,
   overview,
   reports,
   settings,
   shell,
+  splitEntry,
   team,
   timeOff,
   timeline,

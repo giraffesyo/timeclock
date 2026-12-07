@@ -65,7 +65,7 @@ test('planned time is closed until an admin allows it, then shows as planned and
   await expect(ada).toHaveURL(/day=/);
   const block = ada.locator('.tl-planned');
   await expect(block).toHaveCount(1);
-  await expect(block.getByRole('button')).toHaveAccessibleName(/^Edit Planned: Planned shift, Fieldwork/);
+  await expect(block.getByRole('button', { name: /^Edit Planned: Planned shift, Fieldwork/ })).toBeVisible();
   await expect(ada.locator('.wk-future')).toHaveCount(0);
   await expect(ada.getByRole('group', { name: /, and 2h 0m planned$/ })).toBeVisible();
   await expect(ada.getByText('+2h 0m planned')).toBeVisible();
