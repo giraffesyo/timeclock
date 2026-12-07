@@ -20,6 +20,7 @@ export type SheetAction = 'submit' | 'approve' | 'sendBack' | 'reopen';
 function Totals({ summary }: { summary: PeriodSummary }) {
   const t = useTranslations('timesheet.dialog');
   const tc = useTranslations('common.columns');
+  const format = useFormatter();
   const periodLabel = usePeriodLabel();
   const figures = [
     [tc('regular'), summary.regular],
@@ -45,6 +46,11 @@ function Totals({ summary }: { summary: PeriodSummary }) {
           </div>
         ))}
       </dl>
+      {summary.unpaidTimeOff > 0 && (
+        <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          {t('unpaidTimeOff', { hours: format.number(summary.unpaidTimeOff) })}
+        </p>
+      )}
     </div>
   );
 }

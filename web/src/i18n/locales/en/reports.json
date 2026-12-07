@@ -28,6 +28,7 @@
     "noPayrollId": "Not set",
     "clockRunning": "Clock running",
     "pendingTimeOff": "{hours} h time off pending",
+    "unpaidTimeOff": "{hours} h time off, not paid",
     "totals": "Total",
     "missingIds": "{count, plural, one {# person has} other {# people have}} no payroll id, so Gusto can't match their hours: {names}. Set it in <link>Settings</link>.",
     "export": {

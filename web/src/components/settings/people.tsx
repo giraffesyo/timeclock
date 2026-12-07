@@ -52,6 +52,9 @@ type ActionKey =
   | 'payHolidays'
   | 'noHolidayPay'
   | 'holidayPayDefault'
+  | 'payTimeOff'
+  | 'noTimeOffPay'
+  | 'timeOffPayDefault'
   | 'makeAdmin'
   | 'removeAdmin'
   | 'activate'
@@ -157,6 +160,12 @@ function PersonRow({
         {person.holidayPayOverride == null && <span className="text-muted-foreground"> · {t('byDefault')}</span>}
       </>
     ),
+    timeOffPay: (
+      <>
+        {person.timeOffPay ? t('paid') : t('notPaid')}
+        {person.timeOffPayOverride == null && <span className="text-muted-foreground"> · {t('byDefault')}</span>}
+      </>
+    ),
     payrollId: person.payrollId || t('notSet'),
     active: person.active ? t('active') : t('inactive'),
   };
@@ -216,6 +225,7 @@ export function People() {
       { key: 'timesheets', label: t('columns.timesheets'), priority: 'medium' },
       // Off until shown from the Display menu, so the table fits without scrolling.
       { key: 'holidayPay', label: t('columns.holidayPay'), priority: 'low', defaultHidden: true },
+      { key: 'timeOffPay', label: t('columns.timeOffPay'), priority: 'low', defaultHidden: true },
       { key: 'payrollId', label: t('columns.payrollId'), priority: 'low' },
       { key: 'active', label: t('columns.active'), priority: 'medium' },
     ],
@@ -275,6 +285,7 @@ export function People() {
         active: p.active,
         submitsTimesheets: p.submitsTimesheetsOverride,
         holidayPay: p.holidayPayOverride,
+        timeOffPay: p.timeOffPayOverride,
         ...patch,
       })),
       {
@@ -338,6 +349,8 @@ export function People() {
     const overridden = group.filter((p) => p.submitsTimesheetsOverride != null);
     const paid = group.filter((p) => p.holidayPay);
     const payOverridden = group.filter((p) => p.holidayPayOverride != null);
+    const timeOffPaid = group.filter((p) => p.timeOffPay);
+    const timeOffOverridden = group.filter((p) => p.timeOffPayOverride != null);
     const active = group.filter((p) => p.active);
     const admin = group.filter((p) => p.admin);
     // Only grants made here can be taken back here, and never your own.
@@ -415,6 +428,35 @@ export function People() {
                 { holidayPay: null },
                 () => true,
                 (count) => t('bulk.followHolidayDefault', { count }),
+              ),
+            ),
+          ]
+        : []),
+      timeOffPaid.length === group.length
+        ? confirmed('noTimeOffPay', group, () =>
+            apply(
+              group,
+              { timeOffPay: false },
+              () => true,
+              (count) => t('bulk.madeNoTimeOffPay', { count }),
+            ),
+          )
+        : confirmed('payTimeOff', others(timeOffPaid), () =>
+            apply(
+              others(timeOffPaid),
+              { timeOffPay: true },
+              () => true,
+              (count) => t('bulk.madePayTimeOff', { count }),
+            ),
+          ),
+      ...(timeOffOverridden.length > 0
+        ? [
+            confirmed('timeOffPayDefault', timeOffOverridden, () =>
+              apply(
+                timeOffOverridden,
+                { timeOffPay: null },
+                () => true,
+                (count) => t('bulk.followTimeOffDefault', { count }),
               ),
             ),
           ]
@@ -599,6 +641,7 @@ export function People() {
         <li>{t('notes.payrollId')}</li>
         <li>{t('notes.timesheets')}</li>
         <li>{t('notes.holidayPay')}</li>
+        <li>{t('notes.timeOffPay')}</li>
         <li>{t('notes.active')}</li>
       </ul>
     </>
