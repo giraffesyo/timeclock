@@ -64,6 +64,8 @@ export function useTeamView(): ListView<PeriodSummary> {
     orderBys: [
       { value: 'name', label: t('person'), compare: (a, b) => a.person.name.localeCompare(b.person.name) },
       { value: 'total', label: tc('total'), compare: (a, b) => totalHours(a) - totalHours(b) },
+      // Most short first.
+      { value: 'short', label: t('shortSort'), compare: (a, b) => b.shortHours - a.shortHours },
       { value: 'overtime', label: tc('overtime'), compare: (a, b) => a.overtime - b.overtime },
       {
         value: 'status',
@@ -103,6 +105,7 @@ function TeamRow({
 }) {
   const t = useTranslations('team.table');
   const { person: me, admin } = useSession();
+  const hoursText = useHoursText();
   const goTo = useListNavigate();
   const navigate = useNavigate();
   const personMenu = usePersonMenu();
@@ -157,7 +160,25 @@ function TeamRow({
     vacation: <Hours value={m.vacation} />,
     sick: <Hours value={m.sick} />,
     holiday: <Hours value={m.holiday} />,
-    total: <Hours value={totalHours(m)} strong />,
+    // Short of the hours expected: a reason to look, not an error, so amber and no more.
+    total:
+      m.shortHours > 0 ? (
+        <span
+          className="inline-flex flex-col items-end"
+          data-tooltip-id={TOOLTIP_ID}
+          data-tooltip-content={t('shortHint', {
+            short: hoursText(m.shortHours),
+            expected: hoursText(m.expectedHours),
+          })}
+        >
+          <Hours value={totalHours(m)} strong className="text-warning" />
+          <span className="tabular text-xs whitespace-nowrap text-warning">
+            {t('short', { hours: hoursText(m.shortHours) })}
+          </span>
+        </span>
+      ) : (
+        <Hours value={totalHours(m)} strong />
+      ),
     pendingTimeOff: <Hours value={m.pendingTimeOff} />,
     status,
   };

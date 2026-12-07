@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -12,6 +13,30 @@ import (
 )
 
 const timesheetColumns = `id, person_id, period_start, period_end, status, submitted_at, decided_by, decided_at, decision_note`
+
+// shortTolerance is how far short of the expected hours an ended period may
+// fall unflagged, so clocking out a minute or two early isn't a shortfall.
+const shortTolerance = 0.5
+
+// expectedHours is what a person is expected to account for in a period,
+// worked or off: a fifth of their weekly hours each weekday from their first
+// day, less what a company holiday pays that day. Holidays come off what's
+// expected rather than counting toward it, so it holds whether or not they're
+// paid for holidays.
+func expectedHours(p Person, period Period, holidays map[Date]HolidayDay) float64 {
+	if !p.Active || p.ExpectedWeeklyHours <= 0 {
+		return 0
+	}
+	daily := p.ExpectedWeeklyHours / 5
+	var total float64
+	for _, d := range period.Days() {
+		if wd := d.Weekday(); wd == time.Saturday || wd == time.Sunday || !p.Started(d) {
+			continue
+		}
+		total += max(0, daily-holidays[d].Hours)
+	}
+	return math.Round(total*100) / 100
+}
 
 func scanTimesheet(row pgx.Row) (Timesheet, error) {
 	var t Timesheet
@@ -132,6 +157,13 @@ func summarize(ctx context.Context, q querier, cfg Settings, p Person, period Pe
 	// Totals are rounded once, from the exact durations, so they don't drift
 	// from the sum of rounded days.
 	out.Regular, out.Overtime = Hours(regular), Hours(overtime)
+	out.ExpectedHours = expectedHours(p, period, holidays)
+	if period.End.Before(DateOf(now, loc)) {
+		accounted := out.Regular + out.Overtime + out.Vacation + out.Sick + out.UnpaidTimeOff + out.SeparateTimeOff + out.PendingTimeOff
+		if short := out.ExpectedHours - accounted; short > shortTolerance {
+			out.ShortHours = math.Round(short*100) / 100
+		}
+	}
 
 	ts, err := scanTimesheet(q.QueryRow(ctx, `SELECT `+timesheetColumns+` FROM timesheets WHERE workspace_id = $W AND person_id = $1 AND period_start = $2`,
 		p.ID, period.Start.Time()))

@@ -75,14 +75,14 @@ func audit(ctx context.Context, q querier, actor Actor, action, personID string,
 
 const settingsColumns = `timezone, pay_cycle, cycle_anchor, week_start, overtime_weekly_hours::float8,
 	approve_timesheets, approve_time_off, require_project, require_description, long_entry_hours::float8, submit_timesheets, holiday_pay,
-	planned_time, time_off_pay`
+	planned_time, time_off_pay, expected_weekly_hours::float8`
 
 func scanSettings(row pgx.Row) (Settings, error) {
 	var s Settings
 	var anchor time.Time
 	err := row.Scan(&s.Timezone, &s.PayCycle, &anchor, &s.WeekStart, &s.OvertimeWeeklyHours,
 		&s.ApproveTimesheets, &s.ApproveTimeOff, &s.RequireProject, &s.RequireDescription, &s.LongEntryHours, &s.SubmitTimesheets, &s.HolidayPay,
-		&s.PlannedTime, &s.TimeOffPay)
+		&s.PlannedTime, &s.TimeOffPay, &s.ExpectedWeeklyHours)
 	s.CycleAnchor = DateFromTime(anchor)
 	return s, err
 }
@@ -109,6 +109,9 @@ func (s *Service) UpdateSettings(ctx context.Context, actor Actor, in Settings) 
 	if _, err := time.LoadLocation(in.Timezone); err != nil || in.Timezone == "" {
 		return Settings{}, invalidField("timezone", "not an IANA time zone")
 	}
+	if in.ExpectedWeeklyHours < 0 || in.ExpectedWeeklyHours > 168 {
+		return Settings{}, invalidField("expectedWeeklyHours", "must be from 0 to 168")
+	}
 	err := s.tx(ctx, "", func(tx querier) error {
 		before, err := settings(ctx, tx)
 		if err != nil {
@@ -116,9 +119,11 @@ func (s *Service) UpdateSettings(ctx context.Context, actor Actor, in Settings) 
 		}
 		if _, err := tx.Exec(ctx, `UPDATE settings SET timezone = $1, pay_cycle = $2, cycle_anchor = $3, week_start = $4,
 			overtime_weekly_hours = $5, approve_timesheets = $6, approve_time_off = $7, require_project = $8,
-			long_entry_hours = $9, require_description = $10, submit_timesheets = $12, holiday_pay = $13, planned_time = $14, time_off_pay = $15, updated_at = now(), updated_by = $11 WHERE workspace_id = $W`,
+			long_entry_hours = $9, require_description = $10, submit_timesheets = $12, holiday_pay = $13, planned_time = $14, time_off_pay = $15,
+			expected_weekly_hours = $16, updated_at = now(), updated_by = $11 WHERE workspace_id = $W`,
 			in.Timezone, in.PayCycle, in.CycleAnchor.Time(), in.WeekStart, in.OvertimeWeeklyHours,
-			in.ApproveTimesheets, in.ApproveTimeOff, in.RequireProject, in.LongEntryHours, in.RequireDescription, actor.ID, in.SubmitTimesheets, in.HolidayPay, in.PlannedTime, in.TimeOffPay); err != nil {
+			in.ApproveTimesheets, in.ApproveTimeOff, in.RequireProject, in.LongEntryHours, in.RequireDescription, actor.ID, in.SubmitTimesheets, in.HolidayPay, in.PlannedTime, in.TimeOffPay,
+			in.ExpectedWeeklyHours); err != nil {
 			return fmt.Errorf("update settings: %w", err)
 		}
 		return audit(ctx, tx, actor, "settings.update", "", map[string]any{"before": before, "after": in})
@@ -136,14 +141,17 @@ const personColumns = `id, name, email, timezone, CASE WHEN manager_id <> '' THE
 	coalesce(submits_timesheets, (SELECT submit_timesheets FROM settings WHERE settings.workspace_id = people.workspace_id)),
 	host_admin, host_admin OR admin, holiday_pay,
 	coalesce(holiday_pay, (SELECT holiday_pay FROM settings WHERE settings.workspace_id = people.workspace_id)), time_off_pay,
-	coalesce(time_off_pay, (SELECT time_off_pay FROM settings WHERE settings.workspace_id = people.workspace_id)), start_date`
+	coalesce(time_off_pay, (SELECT time_off_pay FROM settings WHERE settings.workspace_id = people.workspace_id)), start_date,
+	expected_weekly_hours::float8,
+	coalesce(expected_weekly_hours, (SELECT expected_weekly_hours FROM settings WHERE settings.workspace_id = people.workspace_id))::float8`
 
 func scanPerson(row pgx.Row) (Person, error) {
 	var p Person
 	var start *time.Time
 	err := row.Scan(&p.ID, &p.Name, &p.Email, &p.Timezone, &p.ManagerID, &p.OvertimeExempt, &p.PayrollID, &p.Active, &p.AvatarURL,
 		&p.DirectoryManagerID, &p.ManagerOverrideID, &p.SubmitsTimesheetsOverride, &p.SubmitsTimesheets, &p.HostAdmin, &p.Admin,
-		&p.HolidayPayOverride, &p.HolidayPay, &p.TimeOffPayOverride, &p.TimeOffPay, &start)
+		&p.HolidayPayOverride, &p.HolidayPay, &p.TimeOffPayOverride, &p.TimeOffPay, &start,
+		&p.ExpectedWeeklyHoursOverride, &p.ExpectedWeeklyHours)
 	if start != nil {
 		d := DateFromTime(*start)
 		p.StartDate = &d
@@ -293,6 +301,8 @@ type PersonUpdate struct {
 	TimeOffPay *bool `json:"timeOffPay,omitempty" nullable:"true" doc:"Whether the time off they record is paid. Absent or null follows the workspace's setting."`
 	// StartDate is their first day; absent or null is none.
 	StartDate *Date `json:"startDate,omitempty" nullable:"true" format:"date" doc:"Their first day: company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Absent or null sets none."`
+	// ExpectedWeeklyHours is this person's own; absent or null follows the workspace.
+	ExpectedWeeklyHours *float64 `json:"expectedWeeklyHours,omitempty" nullable:"true" minimum:"0" maximum:"168" doc:"Hours a week they're expected to account for, worked or off; 0 expects none. Absent or null follows the workspace's setting."`
 }
 
 // UpdatePerson sets a person's manager and payroll details.
@@ -302,6 +312,9 @@ func (s *Service) UpdatePerson(ctx context.Context, actor Actor, id string, in P
 	}
 	if err := checkTimezone(in.Timezone); err != nil {
 		return Person{}, err
+	}
+	if h := in.ExpectedWeeklyHours; h != nil && (*h < 0 || *h > 168) {
+		return Person{}, invalidField("expectedWeeklyHours", "must be from 0 to 168")
 	}
 	var out Person
 	err := s.tx(ctx, id, func(tx querier) error {
@@ -320,9 +333,11 @@ func (s *Service) UpdatePerson(ctx context.Context, actor Actor, id string, in P
 			start = &t
 		}
 		out, err = scanPerson(tx.QueryRow(ctx, `UPDATE people SET manager_id = $2, overtime_exempt = $3, payroll_id = $4,
-			active = $5, timezone = $6, submits_timesheets = $7, holiday_pay = $8, time_off_pay = $9, start_date = $10, updated_at = now()
+			active = $5, timezone = $6, submits_timesheets = $7, holiday_pay = $8, time_off_pay = $9, start_date = $10,
+			expected_weekly_hours = $11, updated_at = now()
 			WHERE id = $1 AND workspace_id = $W RETURNING `+personColumns,
-			id, in.ManagerID, in.OvertimeExempt, in.PayrollID, in.Active, in.Timezone, in.SubmitsTimesheets, in.HolidayPay, in.TimeOffPay, start))
+			id, in.ManagerID, in.OvertimeExempt, in.PayrollID, in.Active, in.Timezone, in.SubmitsTimesheets, in.HolidayPay, in.TimeOffPay, start,
+			in.ExpectedWeeklyHours))
 		if err != nil {
 			return fmt.Errorf("update person: %w", err)
 		}

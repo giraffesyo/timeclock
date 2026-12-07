@@ -24,6 +24,7 @@ const order: Kind[] = [
   'awaiting_approval',
   'time_off_pending',
   'long_entry',
+  'short_hours',
   'no_time',
 ];
 
@@ -34,6 +35,7 @@ const severity: Record<Kind, Severity> = {
   awaiting_approval: 'blocking',
   time_off_pending: 'blocking',
   long_entry: 'check',
+  short_hours: 'check',
   no_time: 'check',
 };
 

@@ -1217,11 +1217,11 @@ export interface components {
             entryId?: string;
             /**
              * Format: double
-             * @description The hours the exception is about: the entry's length, the overtime, or the pending time off.
+             * @description The hours the exception is about: the entry's length, the pending time off, or how far short of the expected hours the period fell.
              */
             hours?: number;
             /** @enum {string} */
-            kind: "clock_running" | "long_entry" | "not_submitted" | "awaiting_approval" | "rejected" | "time_off_pending" | "no_time";
+            kind: "clock_running" | "long_entry" | "not_submitted" | "awaiting_approval" | "rejected" | "time_off_pending" | "no_time" | "short_hours";
             personId: string;
             personName: string;
         };
@@ -1479,6 +1479,11 @@ export interface components {
             days: components["schemas"]["DaySummary"][] | null;
             /**
              * Format: double
+             * @description Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected.
+             */
+            expectedHours: number;
+            /**
+             * Format: double
              * @description Paid company holiday hours.
              */
             holiday: number;
@@ -1499,6 +1504,11 @@ export interface components {
              * @description Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick.
              */
             separateTimeOff: number;
+            /**
+             * Format: double
+             * @description How far the period fell short of the expected hours, counting time worked and every kind of time off, pending included. Only for a period that has ended, and only past half an hour; otherwise 0.
+             */
+            shortHours: number;
             /**
              * Format: double
              * @description Hours of time off paid as sick time, approved or needing no approval.
@@ -1542,6 +1552,11 @@ export interface components {
             days: components["schemas"]["DaySummary"][] | null;
             /**
              * Format: double
+             * @description Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected.
+             */
+            expectedHours: number;
+            /**
+             * Format: double
              * @description Paid company holiday hours.
              */
             holiday: number;
@@ -1560,6 +1575,11 @@ export interface components {
              * @description Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick.
              */
             separateTimeOff: number;
+            /**
+             * Format: double
+             * @description How far the period fell short of the expected hours, counting time worked and every kind of time off, pending included. Only for a period that has ended, and only past half an hour; otherwise 0.
+             */
+            shortHours: number;
             /**
              * Format: double
              * @description Hours of time off paid as sick time, approved or needing no approval.
@@ -1592,6 +1612,16 @@ export interface components {
             /** @description The manager supplied by the host directory, used when no local override is set. */
             directoryManagerId: string;
             email: string;
+            /**
+             * Format: double
+             * @description Hours a week they're expected to account for, worked or off. 0 expects none.
+             */
+            expectedWeeklyHours: number;
+            /**
+             * Format: double
+             * @description Set for this person; null follows the workspace's expected hours.
+             */
+            expectedWeeklyHoursOverride: number | null;
             /** @description They are paid for company holidays. */
             holidayPay: boolean;
             /** @description Set for this person; null follows the workspace's holiday pay. */
@@ -1635,6 +1665,11 @@ export interface components {
             readonly $schema?: string;
             /** @description Inactive people are left out of payroll reports and exceptions. */
             active: boolean;
+            /**
+             * Format: double
+             * @description Hours a week they're expected to account for, worked or off; 0 expects none. Absent or null follows the workspace's setting.
+             */
+            expectedWeeklyHours?: number | null;
             /** @description Whether they are paid for company holidays. Absent or null follows the workspace's setting. */
             holidayPay?: boolean | null;
             /** @description Who approves this person's time. Empty defers to the host's directory. */
@@ -1833,6 +1868,11 @@ export interface components {
              * @description The first day of some weekly or biweekly pay period.
              */
             cycleAnchor: string;
+            /**
+             * Format: double
+             * @description Hours a week people are expected to account for, worked or off, unless set otherwise for them. A pay period that ended more than half an hour short of them is flagged. 0 turns this off.
+             */
+            expectedWeeklyHours: number;
             /** @description People are paid for company holidays, unless set otherwise for them. */
             holidayPay: boolean;
             /**

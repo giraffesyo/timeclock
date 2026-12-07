@@ -46,6 +46,10 @@
       "label": "Weekly overtime after (hours)",
       "hint": "Hours in a workweek beyond this are overtime, unless the person is exempt. 0 means no overtime."
     },
+    "expected": {
+      "label": "Expected hours a week",
+      "hint": "Hours people account for each week, worked or off. A pay period that ended short of them is flagged on Team and in Exceptions. Company holidays come off what’s expected. Set it per person in People. 0 turns this off."
+    },
     "approvals": {
       "title": "Approvals",
       "submit": "People submit timesheets",
@@ -232,7 +236,8 @@
       "timesheets": "Timesheets",
       "holidayPay": "Holiday pay",
       "timeOffPay": "Time off pay",
-      "startDate": "Start date"
+      "startDate": "Start date",
+      "expectedHours": "Expected hours a week"
     },
     "saving": "Saving",
     "saveFailed": "Couldn’t save {name}.",
@@ -244,7 +249,8 @@
       "timesheets": "Timesheets: people who submit are in payroll. “Reports only” tracks time for project reports and the overview, with no timesheet and no payroll.",
       "holidayPay": "Holiday pay: who is paid for the company holidays in Settings → Payroll. They’re paid without recording any time.",
       "timeOffPay": "Time off pay: whose recorded time off is paid. Without it, they still record time off, and it’s tracked but left out of their paid hours and the payroll export.",
-      "startDate": "Start date: the person’s first day. Company holidays before it don’t pay them, and pay periods that end before it don’t expect a timesheet."
+      "startDate": "Start date: the person’s first day. Company holidays before it don’t pay them, and pay periods that end before it don’t expect a timesheet.",
+      "expectedHours": "Expected hours a week: the hours they account for each week, worked or off. A pay period that ended short of them is flagged on Team and in Exceptions. None for someone paid only for the hours they work."
     },
     "timezoneDefault": "The organization’s",
     "managerDirectory": "From directory: {name}",
@@ -374,6 +380,10 @@
     "timeOffPayDefault": "Default: {value}",
     "timeOffPayHint": "Without it, the time off they record is tracked but not paid.",
     "startDateHint": "Their first day. Company holidays pay them from then on. Leave it empty if every holiday should pay them.",
+    "expectedHoursHint": "Hours they account for each week, worked or off. Empty follows the workspace; 0 expects none, such as for someone paid only for the hours they work.",
+    "expectedHoursDefault": "Default: {hours}",
+    "expectedHoursValue": "{hours} h",
+    "expectedHoursNone": "None",
     "paid": "Paid",
     "notPaid": "Not paid",
     "adminHint": "Runs payroll: settings, people, projects and everyone’s time.",

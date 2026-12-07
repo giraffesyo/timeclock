@@ -39,6 +39,7 @@ func (s *Service) Exceptions(ctx context.Context, actor Actor, day Date) ([]Exce
 		}
 
 		ended := sum.Period.End.Before(s.TodayFor(cfg, p))
+		nothing := false
 		switch {
 		case !p.SubmitsTimesheets:
 			// Time for reports only: nothing to submit, approve or chase.
@@ -46,6 +47,7 @@ func (s *Service) Exceptions(ctx context.Context, actor Actor, day Date) ([]Exce
 			// Not started yet: no timesheet to chase.
 		case sum.Timesheet == nil && ended && sum.Regular+sum.Overtime+sum.Vacation+sum.Sick+sum.Holiday+sum.UnpaidTimeOff+sum.SeparateTimeOff+sum.PendingTimeOff == 0 && !sum.Running:
 			add(Exception{Kind: ExceptionNoTime})
+			nothing = true
 		case sum.Timesheet == nil && ended:
 			add(Exception{Kind: ExceptionNotSubmitted})
 		case sum.Timesheet != nil && sum.Timesheet.Status == StatusRejected:
@@ -55,6 +57,11 @@ func (s *Service) Exceptions(ctx context.Context, actor Actor, day Date) ([]Exce
 		}
 		if sum.PendingTimeOff > 0 {
 			add(Exception{Kind: ExceptionTimeOffPending, Hours: sum.PendingTimeOff})
+		}
+		// Expected hours are their own setting, so they apply to people who
+		// track time for reports only too. "No time" already says it all.
+		if sum.ShortHours > 0 && !nothing {
+			add(Exception{Kind: ExceptionShortHours, Hours: sum.ShortHours})
 		}
 	}
 	return out, nil

@@ -20,6 +20,7 @@ const current = (p: Person): PersonUpdate => ({
   holidayPay: p.holidayPayOverride,
   timeOffPay: p.timeOffPayOverride,
   startDate: p.startDate,
+  expectedWeeklyHours: p.expectedWeeklyHoursOverride,
 });
 
 /** One person's settings, saved together. */
@@ -100,6 +101,19 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
             className={controlClass}
             value={draft.startDate ?? ''}
             onChange={(e) => set({ startDate: e.target.value || null })}
+          />
+        </Field>
+        <Field label={t('columns.expectedHours')} hint={t('expectedHoursHint')}>
+          <input
+            type="number"
+            min={0}
+            max={168}
+            step="any"
+            inputMode="decimal"
+            className={`${controlClass} tabular`}
+            placeholder={t('expectedHoursDefault', { hours: settings.expectedWeeklyHours })}
+            value={draft.expectedWeeklyHours ?? ''}
+            onChange={(e) => set({ expectedWeeklyHours: e.target.value === '' ? null : Number(e.target.value) })}
           />
         </Field>
         <Field label={t('columns.holidayPay')}>
