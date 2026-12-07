@@ -1,10 +1,11 @@
 import { Modal, ModalDescription, ModalTitle } from '@parallelworks/ui';
 import { DateTime } from 'luxon';
-import { useId, useState } from 'react';
+import { type CSSProperties, useId, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { Button } from '@/components/button';
 import { ErrorNote } from '@/components/page';
 import { type Entry, useSplitEntry } from '@/lib/queries';
+import { projectHue } from '@/lib/timeline';
 import { useZone } from '@/lib/zone';
 
 // The server stores microseconds; Date and native time fields stop at milliseconds.
@@ -13,9 +14,7 @@ function micros(iso: string) {
   return BigInt(Date.parse(iso)) * 1000n + BigInt(fraction.padEnd(6, '0').slice(3, 6));
 }
 
-function midpoint(start: bigint, end: bigint, zone: string) {
-  if (end - start < 2n) return null;
-  const point = start + (end - start) / 2n;
+function pointFields(point: bigint, zone: string) {
   const fraction = ((point % 1000n) + 1000n) % 1000n;
   const local = DateTime.fromMillis(Number((point - fraction) / 1000n), { zone });
   const iso = local.toUTC().toISO();
@@ -43,11 +42,15 @@ function SplitForm({ entry, onClose, zone }: Props & { zone: string }) {
   const id = useId();
   const start = micros(entry.startedAt);
   const end = entry.endedAt ? micros(entry.endedAt) : start;
-  const [initial] = useState(() => midpoint(start, end, zone));
-  const [date, setDate] = useState(initial?.date ?? '');
-  const [time, setTime] = useState(initial?.time ?? '');
-  const [offset, setOffset] = useState(initial?.offset);
+  const span = end - start;
+  const middle = start + span / 2n;
+  const [precise, setPrecise] = useState(() => pointFields(middle, zone));
+  const [date, setDate] = useState(precise?.date ?? '');
+  const [time, setTime] = useState(precise?.time ?? '');
+  const [offset, setOffset] = useState(precise?.offset);
   const [submitted, setSubmitted] = useState(false);
+  const rail = useRef<HTMLDivElement>(null);
+  const grab = useRef<{ y: number; point: bigint } | null>(null);
 
   const inside = (iso: string) => {
     const point = micros(iso);
@@ -60,20 +63,61 @@ function SplitForm({ entry, onClose, zone }: Props & { zone: string }) {
   const possible =
     localIso && localIso === DateTime.fromISO(wall, { zone: 'utc' }).toISO({ includeOffset: false })
       ? local.getPossibleOffsets().flatMap((instant) => {
-          // Keep the exact midpoint when its date and time were left alone.
+          // Keep sub-millisecond precision when the date and time were left alone.
           const iso =
-            initial && date === initial.date && time === initial.time && instant.offset === initial.offset
-              ? initial.iso
+            precise && date === precise.date && time === precise.time && instant.offset === precise.offset
+              ? precise.iso
               : instant.toUTC().toISO();
           return iso && inside(iso) ? [{ instant, iso }] : [];
         })
       : [];
   const selected = possible.find(({ instant }) => instant.offset === offset) ?? possible[0];
   const splitAt = selected?.iso;
-  const unavailable = entry.locked || !entry.endedAt || end - start < 2n;
+  const point = splitAt ? micros(splitAt) : middle;
+  const unavailable = entry.locked || !entry.endedAt || span < 2n;
   const invalid = submitted && !splitAt;
+  const step = span >= 600_000_000n ? 60_000_000n : span >= 10_000_000n ? 1_000_000n : span >= 10_000n ? 1000n : 1n;
   const clearError = () => {
     if (split.isError) split.reset();
+  };
+  const choose = (at: bigint) => {
+    const fields = pointFields(at <= start ? start + 1n : at >= end ? end - 1n : at, zone);
+    if (!fields) return;
+    setPrecise(fields);
+    setDate(fields.date);
+    setTime(fields.time);
+    setOffset(fields.offset);
+    clearError();
+  };
+  const stamp = (at: bigint) => new Date(Math.floor(Number(at) / 1000));
+  const startLocal = DateTime.fromJSDate(stamp(start), { zone });
+  const endLocal = DateTime.fromJSDate(stamp(end), { zone });
+  const showDay = !startLocal.hasSame(endLocal, 'day');
+  const showOffset = startLocal.offset !== endLocal.offset;
+  const clockOptions = {
+    timeZone: zone,
+    hour: 'numeric',
+    minute: '2-digit',
+    second: span < 60_000_000n || time.length > 5 ? '2-digit' : undefined,
+    month: showDay ? 'short' : undefined,
+    day: showDay ? 'numeric' : undefined,
+    timeZoneName: showOffset ? 'short' : undefined,
+  } as const;
+  const range = (from: bigint, to: bigint) =>
+    showOffset
+      ? t('range', { start: format.dateTime(stamp(from), clockOptions), end: format.dateTime(stamp(to), clockOptions) })
+      : format.dateTimeRange(stamp(from), stamp(to), clockOptions);
+  const duration = (us: bigint) => {
+    if (us < 1_000_000n)
+      return t('seconds', { seconds: format.number(Number(us) / 1_000_000, { maximumFractionDigits: 6 }) });
+    const seconds = us / 1_000_000n;
+    const digits = (value: bigint, minimumIntegerDigits = 2) =>
+      format.number(Number(value), { minimumIntegerDigits, useGrouping: false });
+    return t('duration', {
+      hours: digits(seconds / 3600n, 1),
+      minutes: digits((seconds / 60n) % 60n),
+      seconds: digits(seconds % 60n),
+    });
   };
 
   return (
@@ -86,7 +130,7 @@ function SplitForm({ entry, onClose, zone }: Props & { zone: string }) {
       <ModalTitle className="text-base font-semibold">{t('title')}</ModalTitle>
       <ModalDescription className="mt-1 text-sm text-muted-foreground">{t('description')}</ModalDescription>
       {entry.endedAt && (
-        <p className="mt-3 text-sm font-medium tabular-nums">
+        <p className="mt-3 text-sm text-muted-foreground tabular-nums">
           {format.dateTimeRange(new Date(entry.startedAt), new Date(entry.endedAt), {
             timeZone: zone,
             month: 'short',
@@ -114,7 +158,101 @@ function SplitForm({ entry, onClose, zone }: Props & { zone: string }) {
         }}
       >
         {!unavailable && (
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+          <div className="split-preview mt-4">
+            <div
+              ref={rail}
+              className="split-rail"
+              style={
+                {
+                  '--split-position': `${(Number(point - start) / Number(span)) * 100}%`,
+                  '--split-hue': entry.projectId ? projectHue(entry.projectId) : 0,
+                  '--split-chroma': entry.projectId ? 1 : 0,
+                } as CSSProperties
+              }
+            >
+              <div className="split-block" aria-hidden="true" />
+              <div
+                className="split-grip"
+                role="slider"
+                tabIndex={split.isPending ? -1 : 0}
+                aria-label={t('position')}
+                aria-describedby={`${id}-drag`}
+                aria-orientation="vertical"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round((Number(point - start) / Number(span)) * 100)}
+                aria-valuetext={format.dateTime(stamp(point), clockOptions)}
+                aria-disabled={split.isPending || undefined}
+                onKeyDown={(event) => {
+                  if (split.isPending) return;
+                  const targets: Record<string, bigint> = {
+                    ArrowUp: point - step,
+                    ArrowLeft: point - step,
+                    ArrowDown: point + step,
+                    ArrowRight: point + step,
+                    Home: start + step,
+                    End: end - step,
+                  };
+                  const target = Object.hasOwn(targets, event.key) ? targets[event.key] : undefined;
+                  if (target === undefined) return;
+                  event.preventDefault();
+                  choose(target);
+                }}
+                onPointerDown={(event) => {
+                  if (split.isPending || event.button !== 0 || !event.isPrimary) return;
+                  event.preventDefault();
+                  event.currentTarget.focus({ preventScroll: true });
+                  grab.current = { y: event.clientY, point };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={(event) => {
+                  if (!grab.current || !event.currentTarget.hasPointerCapture(event.pointerId) || split.isPending)
+                    return;
+                  const height = rail.current?.clientHeight;
+                  if (!height) return;
+                  const steps = Math.round(((event.clientY - grab.current.y) / height) * (Number(span) / Number(step)));
+                  choose(grab.current.point + BigInt(steps) * step);
+                }}
+                onLostPointerCapture={() => {
+                  grab.current = null;
+                }}
+              >
+                <span className="split-grip-mark">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m7 6 3-3 3 3M5 10h10m-8 4 3 3 3-3" />
+                  </svg>
+                </span>
+              </div>
+            </div>
+            <div className="split-parts">
+              <div className="split-part">
+                <span className="text-sm text-muted-foreground">{t('first')}</span>
+                <strong className="font-semibold tabular-nums">{splitAt ? duration(point - start) : '—'}</strong>
+                {splitAt && <span className="text-sm text-muted-foreground tabular-nums">{range(start, point)}</span>}
+              </div>
+              <div className="split-part">
+                <span className="text-sm text-muted-foreground">{t('second')}</span>
+                <strong className="font-semibold tabular-nums">{splitAt ? duration(end - point) : '—'}</strong>
+                {splitAt && <span className="text-sm text-muted-foreground tabular-nums">{range(point, end)}</span>}
+              </div>
+            </div>
+          </div>
+        )}
+        {!unavailable && (
+          <p id={`${id}-drag`} className="mt-2 text-xs text-muted-foreground">
+            {t('drag')}
+          </p>
+        )}
+        {!unavailable && (
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
             <label className="flex flex-col gap-1 text-sm">
               {t('date')}
               <input
@@ -136,7 +274,13 @@ function SplitForm({ entry, onClose, zone }: Props & { zone: string }) {
               <input
                 type="time"
                 className="entry-time min-w-32"
-                step={initial?.time.includes('.') ? 0.001 : end - start < 60_000_000n || time.length > 5 ? 1 : 60}
+                step={
+                  precise?.time.includes('.') || time.includes('.')
+                    ? 0.001
+                    : span < 60_000_000n || time.length > 5
+                      ? 1
+                      : 60
+                }
                 value={time}
                 disabled={split.isPending}
                 aria-invalid={invalid || undefined}

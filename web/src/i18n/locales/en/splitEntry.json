@@ -1,6 +1,13 @@
 {
   "title": "Split entry",
   "description": "Choose where to divide this entry into two. The total time stays the same.",
+  "position": "Split position",
+  "drag": "Drag the divider or use the arrow keys to move it.",
+  "first": "First entry",
+  "second": "Second entry",
+  "range": "{start} – {end}",
+  "duration": "{hours}:{minutes}:{seconds}",
+  "seconds": "{seconds} s",
   "date": "Split date",
   "time": "Split time",
   "offset": "Time offset",
