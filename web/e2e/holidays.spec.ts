@@ -134,6 +134,66 @@ for (const mobile of [false, true]) {
   });
 }
 
+for (const mobile of [false, true]) {
+  const device = mobile ? 'mobile' : 'desktop';
+  test(`company holidays pay someone from their start date on ${device}`, async ({
+    admin,
+    adminPerson,
+    me,
+  }, testInfo) => {
+    const { page } = await adminPerson();
+    if (mobile) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await me.page.setViewportSize({ width: 390, height: 844 });
+    }
+    const week = quietWeek(testInfo.parallelIndex);
+    const name = `Founders Day ${Math.random().toString(36).slice(2, 8)}`;
+    const holiday = await admin.post('/holidays', { name, days: [{ day: week.day(0) }, { day: week.day(2) }] });
+
+    // Their first day is the Tuesday, between the holiday's two days.
+    await page.goto('/people');
+    const row = page.getByRole('row').filter({ has: page.getByRole('checkbox', { name: `Select ${me.name}` }) });
+    await choose(page, row, 'Edit settings…');
+    const edit = page.getByRole('dialog', { name: `Edit ${me.name}` });
+    await edit.getByLabel('Start date').fill(week.day(1));
+    // The menu fades out behind the dialog; capture once it's gone.
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `/tmp/timeclock-start-date-dialog-${device}.png` });
+    await testInfo.attach(`Start date in People ${device}`, {
+      path: `/tmp/timeclock-start-date-dialog-${device}.png`,
+      contentType: 'image/png',
+    });
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(edit).toHaveCount(0);
+    const saved = (await admin.get('/people')).people.find((p: { id: string }) => p.id === me.id);
+    expect(saved).toMatchObject({ startDate: week.day(1) });
+    if (!mobile) {
+      await expect(async () => {
+        const display = page.getByRole('dialog', { name: 'Display options' });
+        if (!(await display.isVisible())) await page.getByRole('button', { name: 'Display options' }).click();
+        await display.getByRole('button', { name: 'Start date' }).click({ timeout: 1000 });
+      }).toPass();
+      await page.keyboard.press('Escape');
+      await expect(row).toContainText(week.day(1).slice(0, 4));
+    }
+
+    // The holiday before their first day is named but doesn't pay them; the one after does.
+    expect((await me.api.get(`/timesheet?day=${week.day(0)}`)).holiday).toBe(8);
+    await me.page.goto(`/timesheet?day=${week.day(0)}`);
+    await expect(dayRow(me.page, week.day(0)).row).toContainText(name);
+    await expect(dayRow(me.page, week.day(0)).holiday).toHaveText('0.00');
+    await expect(dayRow(me.page, week.day(2)).holiday).toHaveText('8.00');
+    await me.page.screenshot({ path: `/tmp/timeclock-start-date-timesheet-${device}.png` });
+    await testInfo.attach(`Timesheet around a start date ${device}`, {
+      path: `/tmp/timeclock-start-date-timesheet-${device}.png`,
+      contentType: 'image/png',
+    });
+
+    await admin.delete(`/holidays/${holiday.id}`);
+  });
+}
+
 test('a holiday day in a submitted timesheet holds until it is sent back', async ({ admin, me }, testInfo) => {
   const week = quietWeek(testInfo.parallelIndex);
   const name = `Locked Day ${Math.random().toString(36).slice(2, 8)}`;

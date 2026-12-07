@@ -85,7 +85,13 @@ type Person struct {
 	TimeOffPay bool `json:"timeOffPay" doc:"The time off they record is paid. Without, it is tracked but not paid."`
 	// TimeOffPayOverride is their own choice; nil follows the workspace.
 	TimeOffPayOverride *bool `json:"timeOffPayOverride" nullable:"true" doc:"Set for this person; null follows the workspace's time off pay."`
+	// StartDate is their first day, when known.
+	StartDate *Date `json:"startDate" nullable:"true" format:"date" doc:"Their first day. Company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Null when not set."`
 }
+
+// Started reports whether d is on or after the person's first day. Someone
+// with no start date has always started.
+func (p Person) Started(d Date) bool { return p.StartDate == nil || !d.Before(*p.StartDate) }
 
 // Actor is the person making a request.
 type Actor struct {
