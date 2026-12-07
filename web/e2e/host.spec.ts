@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { workspaceKey } from './accounts';
+import { expectTab } from './fixtures';
 
 // Timeclock inside another application (examples/host): mounted under
 // /timeclock, with the host's people, organizations and colors. The host
@@ -22,6 +23,13 @@ const api = async (page: Page, method: 'get' | 'post' | 'put', path: string, dat
 const sections = (page: Page) => page.getByRole('navigation', { name: 'Sections' });
 const ground = (page: Page) => page.locator('.shell').evaluate((el) => getComputedStyle(el).backgroundColor);
 const sheet = (page: Page) => page.locator('.shell-sheet').evaluate((el) => getComputedStyle(el).backgroundColor);
+
+async function expectSvg(page: Page, url: string) {
+  const response = await page.request.get(url);
+  await expect(response).toBeOK();
+  expect(response.headers()['content-type']).toMatch(/^image\/svg\+xml\b/);
+  expect(await response.text()).toMatch(/<svg[\s>]/);
+}
 
 test('someone the host hasn’t signed in is sent to the host’s sign-in', async ({ page, request }) => {
   await page.goto('/timeclock/timesheet');
@@ -64,10 +72,12 @@ test('it runs under the host’s path, as the host’s person', async ({ browser
   await expect(page.getByRole('heading', { name: 'Timesheet' })).toBeVisible();
   // The clock bar stays on the Timer page, where the clock is still running.
   await expect(page.getByRole('form', { name: 'Clock' })).toHaveCount(0);
+  await expectSvg(page, await expectTab(page, 'Site visit · Timeclock', '/timeclock/favicon-running.svg'));
   await sections(page).getByRole('link', { name: 'Timer' }).click();
   await expect(page.getByRole('form', { name: 'Clock' }).getByRole('timer')).toBeVisible();
   await page.getByRole('button', { name: 'Stop the clock' }).click();
   await expect(page.getByRole('button', { name: 'Start the clock', exact: true })).toBeVisible();
+  await expectSvg(page, await expectTab(page, 'Stopped · Timeclock', '/timeclock/favicon.svg'));
 
   // The host's admin runs payroll here; sign-in settings point back at the host.
   await admin.goto('/timeclock/settings?tab=signin');

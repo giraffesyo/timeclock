@@ -1,4 +1,4 @@
-import { expect, lastWeek, test } from './fixtures';
+import { expect, expectTab, lastWeek, test } from './fixtures';
 
 // A phone: one day at a time, and a finger instead of a mouse.
 
@@ -79,8 +79,10 @@ test('the clock starts and stops', async ({ me }) => {
   await page.getByRole('option', { name: 'Platform' }).tap();
   await page.getByRole('button', { name: 'Start the clock', exact: true }).tap();
   await expect(page.getByRole('form', { name: 'Clock' }).getByRole('timer')).toBeVisible();
+  await expectTab(page, 'Acme / Platform · Timeclock', '/favicon-running.svg');
   await page.getByRole('button', { name: 'Stop the clock' }).tap();
   await expect(page.getByRole('button', { name: 'Start the clock', exact: true })).toBeVisible();
+  await expectTab(page, 'Stopped · Timeclock', '/favicon.svg');
 });
 
 for (const path of ['/', '/?view=list', '/overview', '/timesheet', '/time-off', '/reports']) {

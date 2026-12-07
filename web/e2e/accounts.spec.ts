@@ -3,7 +3,7 @@ import { DateTime } from 'luxon';
 import { ACCOUNTS_ENV } from '../playwright.config';
 import { address, authenticatorCode, join, manager, PASSWORD, signIn, workspaceKey } from './accounts';
 import { installation } from './cli';
-import { lastWeek } from './fixtures';
+import { expectTab, lastWeek } from './fixtures';
 
 // A server with its own accounts: nobody is signed in until they accept an
 // invitation and set a password.
@@ -14,6 +14,7 @@ test('nobody gets in without signing in', async ({ page, request }) => {
   await page.goto('/timesheet');
   await expect(page).toHaveURL(/\/login\?next=/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expectTab(page, 'Timeclock', '/favicon.svg');
   expect((await request.get('/api/v1/me')).status()).toBe(401);
   expect((await request.get('/api/v1/entries?from=2026-01-01&to=2026-01-02')).status()).toBe(401);
 });

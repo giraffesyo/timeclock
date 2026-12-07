@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import { ZONE } from '../playwright.config';
-import { expect, lastWeek, RECENT, test } from './fixtures';
+import { expect, expectTab, lastWeek, RECENT, test } from './fixtures';
 
 const note = (page: import('@playwright/test').Page) => page.getByRole('combobox', { name: 'What you are working on' });
 const picker = (page: import('@playwright/test').Page, label = 'Project') =>
@@ -13,6 +13,7 @@ const pick = async (page: import('@playwright/test').Page, project: string) => {
 test('the clock starts with a note and a project, and stops', async ({ me }) => {
   const { page, api } = me;
   await page.goto('/?view=list');
+  await expectTab(page, 'Stopped · Timeclock', '/favicon.svg');
   await note(page).fill('Fix the scheduler');
   await picker(page).click();
   await pick(page, 'Platform');
@@ -20,10 +21,12 @@ test('the clock starts with a note and a project, and stops', async ({ me }) => 
 
   await expect(page.getByRole('form', { name: 'Clock' }).getByRole('timer')).toHaveText(/^0:00:0\d$/);
   await expect(page.getByRole('listitem').filter({ hasText: 'Fix the scheduler' })).toContainText('Acme / Platform');
+  await expectTab(page, 'Fix the scheduler · Timeclock', '/favicon-running.svg');
 
   await page.getByRole('button', { name: 'Stop the clock' }).click();
   await expect(page.getByRole('button', { name: 'Start the clock', exact: true })).toBeVisible();
   await expect(page.getByRole('timer')).toHaveCount(0);
+  await expectTab(page, 'Stopped · Timeclock', '/favicon.svg');
   const { entries } = await api.get(RECENT());
   expect(entries).toHaveLength(1);
   expect(entries[0].endedAt).toBeTruthy();
@@ -35,6 +38,7 @@ test('a project is required to stop, but not to start, the clock', async ({ me }
   await page.getByRole('button', { name: 'Start the clock', exact: true }).click();
   const bar = page.getByRole('form', { name: 'Clock' });
   await expect(bar.getByRole('timer')).toBeVisible();
+  await expectTab(page, 'Running · Timeclock', '/favicon-running.svg');
   const started = (await api.get('/me')).running;
   await page.getByRole('button', { name: 'Stop the clock' }).click();
   await expect(bar.getByRole('alert')).toHaveText('Choose a project to stop the clock and save this time entry.');
@@ -78,9 +82,11 @@ test('changing project seconds after starting corrects the clock in place', asyn
   await picker(page).click();
   await pick(page, 'Platform');
   await page.getByRole('button', { name: 'Start the clock', exact: true }).click();
+  await expectTab(page, 'Acme / Platform · Timeclock', '/favicon-running.svg');
   await picker(page, 'Project the clock is running on').click();
   await pick(page, 'Support');
   await expect(picker(page, 'Project the clock is running on')).toContainText('Acme / Support');
+  await expectTab(page, 'Acme / Support · Timeclock', '/favicon-running.svg');
 
   const { entries } = await api.get(RECENT());
   expect(entries).toHaveLength(1);
@@ -100,13 +106,20 @@ test('a note typed before choosing a project goes with the new stretch', async (
   expect(entries.map((e: { note: string }) => e.note)).toEqual(['Build', 'Customer call']);
 });
 
-test('the running note saves when it is left', async ({ me }) => {
+test('the running note saves when it is left and updates the browser tab', async ({ me }) => {
   const { page, api } = me;
   await api.clockInAgo('Acme / Platform', 5);
   await page.goto('/');
+  await expectTab(page, 'Acme / Platform · Timeclock', '/favicon-running.svg');
   await note(page).fill('Reviewing');
+  await expect(page).toHaveTitle('Acme / Platform · Timeclock');
   await note(page).press('Enter');
   await expect.poll(async () => (await api.get('/me')).running.note).toBe('Reviewing');
+  await expectTab(page, 'Reviewing · Timeclock', '/favicon-running.svg');
+
+  await note(page).fill('');
+  await note(page).press('Enter');
+  await expectTab(page, 'Acme / Platform · Timeclock', '/favicon-running.svg');
 });
 
 test('an earlier entry starts the clock on the same work again', async ({ me }) => {
