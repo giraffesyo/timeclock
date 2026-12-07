@@ -76,7 +76,9 @@ export function useDaysOff(days: Day[], personId?: string): DaysOff {
   const shown = (timeOff.data ?? [])
     .filter((t) => t.status !== 'rejected')
     .sort((a, b) => (order.get(a.typeId) ?? 0) - (order.get(b.typeId) ?? 0));
-  for (const item of shown) add(item.day, { kind: 'timeOff', key: item.id, item, paid: pay.timeOff });
+  // Time off paid outside the export is paid whatever their own time off pay.
+  for (const item of shown)
+    add(item.day, { kind: 'timeOff', key: item.id, item, paid: item.kind === 'separate' || pay.timeOff });
 
   return {
     on: (day) => byDay.get(day) ?? [],

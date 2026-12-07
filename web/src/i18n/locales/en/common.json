@@ -21,7 +21,8 @@
   },
   "paysAs": {
     "vacation": "PTO",
-    "sick": "Sick"
+    "sick": "Sick",
+    "separate": "Outside export"
   },
   "project": {
     "label": "Project",

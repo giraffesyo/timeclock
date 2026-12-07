@@ -83,13 +83,16 @@ func summarize(ctx context.Context, q querier, cfg Settings, p Person, period Pe
 		return out, err
 	}
 	// Someone without time off pay still records it, to track it: it counts
-	// as time off, apart from what's paid.
-	vacation, sick, unpaid := map[Date]float64{}, map[Date]float64{}, map[Date]float64{}
+	// as time off, apart from what's paid. Time off paid outside the export
+	// is apart too, whoever takes it.
+	vacation, sick, unpaid, separate := map[Date]float64{}, map[Date]float64{}, map[Date]float64{}, map[Date]float64{}
 	for _, t := range off {
 		switch {
 		case t.Status == StatusPending:
 			out.PendingTimeOff += t.Hours
 		case t.Status != StatusApproved:
+		case t.Kind == Separate:
+			separate[t.Day] += t.Hours
 		case !p.TimeOffPay:
 			unpaid[t.Day] += t.Hours
 		case t.Kind == Vacation:
@@ -114,7 +117,7 @@ func summarize(ctx context.Context, q querier, cfg Settings, p Person, period Pe
 		overtime += h.Overtime
 		day := DaySummary{
 			Day: d, Regular: Hours(h.Regular), Overtime: Hours(h.Overtime), Vacation: vacation[d], Sick: sick[d],
-			UnpaidTimeOff: unpaid[d], HolidayName: holidayNames[d],
+			UnpaidTimeOff: unpaid[d], SeparateTimeOff: separate[d], HolidayName: holidayNames[d],
 		}
 		if paid && p.Started(d) {
 			day.Holiday = holidays[d].Hours
@@ -123,6 +126,7 @@ func summarize(ctx context.Context, q querier, cfg Settings, p Person, period Pe
 		out.Vacation += vacation[d]
 		out.Sick += sick[d]
 		out.UnpaidTimeOff += unpaid[d]
+		out.SeparateTimeOff += separate[d]
 		out.Holiday += day.Holiday
 	}
 	// Totals are rounded once, from the exact durations, so they don't drift

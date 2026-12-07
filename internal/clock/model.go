@@ -135,10 +135,13 @@ type Entry struct {
 	Locked    bool       `json:"locked" doc:"In a submitted or approved timesheet, so it can't change."`
 }
 
-// How time off is paid: vacation is paid as PTO.
+// How time off is paid: vacation is paid as PTO. Separate is paid outside the
+// payroll export, such as leave under a payroll policy of its own: tracked,
+// and in neither PTO nor sick.
 const (
 	Vacation = "vacation"
 	Sick     = "sick"
+	Separate = "separate"
 )
 
 // The states of time off and timesheets.
@@ -150,11 +153,11 @@ const (
 )
 
 // TimeOffType is a kind of time off a workspace offers, such as Vacation or
-// Health day, paid as vacation (PTO) or sick time.
+// Health day, paid as vacation (PTO), as sick time, or outside the export.
 type TimeOffType struct {
 	ID       uuid.UUID `json:"id"`
 	Name     string    `json:"name"`
-	PaysAs   string    `json:"paysAs" enum:"vacation,sick" doc:"How payroll pays it: vacation is PTO."`
+	PaysAs   string    `json:"paysAs" enum:"vacation,sick,separate" doc:"How payroll pays it: vacation is PTO; separate is paid outside the payroll export, so it's in neither PTO nor sick."`
 	Archived bool      `json:"archived" doc:"No new time off is recorded as it; what was keeps its name."`
 	Used     bool      `json:"used" doc:"Time off of this type is recorded, so how it's paid can't change."`
 }
@@ -166,7 +169,7 @@ type TimeOff struct {
 	TypeID   uuid.UUID `json:"typeId"`
 	TypeName string    `json:"typeName" doc:"Its type's name, as the workspace names it."`
 	// Kind is how it is paid, its type's.
-	Kind   string  `json:"kind" enum:"vacation,sick" doc:"How payroll pays it, as its type says: vacation is PTO."`
+	Kind   string  `json:"kind" enum:"vacation,sick,separate" doc:"How payroll pays it, as its type says: vacation is PTO; separate is outside the payroll export."`
 	Day    Date    `json:"day" format:"date"`
 	Hours  float64 `json:"hours"`
 	Note   string  `json:"note"`
@@ -218,6 +221,8 @@ type DaySummary struct {
 	Holiday  float64 `json:"holiday" doc:"Paid company holiday hours: not time worked, so never overtime."`
 	// UnpaidTimeOff is time off that counts but isn't paid: they have no time off pay.
 	UnpaidTimeOff float64 `json:"unpaidTimeOff" doc:"Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick."`
+	// SeparateTimeOff is time off of a type paid outside the payroll export.
+	SeparateTimeOff float64 `json:"separateTimeOff" doc:"Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick."`
 	// HolidayName names the company holiday on the day, paid or not.
 	HolidayName string `json:"holidayName,omitempty" doc:"The company holiday on this day."`
 }
@@ -234,6 +239,8 @@ type PeriodSummary struct {
 	Holiday  float64      `json:"holiday" doc:"Paid company holiday hours."`
 	// UnpaidTimeOff is time off that counts but isn't paid: they have no time off pay.
 	UnpaidTimeOff float64 `json:"unpaidTimeOff" doc:"Hours of time off recorded for someone without time off pay: tracked, not paid, and not in Vacation or Sick."`
+	// SeparateTimeOff is time off of a type paid outside the payroll export.
+	SeparateTimeOff float64 `json:"separateTimeOff" doc:"Hours of time off of a type paid outside the payroll export: tracked, and not in Vacation or Sick."`
 	// PendingTimeOff is hours of time off still waiting for a decision,
 	// which are not in Vacation or Sick.
 	PendingTimeOff float64    `json:"pendingTimeOff"`

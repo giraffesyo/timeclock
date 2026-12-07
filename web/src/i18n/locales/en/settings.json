@@ -97,7 +97,7 @@
   },
   "timeOffTypes": {
     "title": "Time off types",
-    "hint": "The kinds of time off people choose from. Each is paid as PTO or as sick time, on timesheets and in the payroll export. An archived type isn’t offered for new time off; what was recorded keeps its name.",
+    "hint": "The kinds of time off people choose from. Each is paid as PTO or as sick time, on timesheets and in the payroll export, or outside the export, for leave paid under a payroll policy of its own. An archived type isn’t offered for new time off; what was recorded keeps its name.",
     "add": "Add type",
     "addTitle": "Add a time off type",
     "editTitle": "Edit {name}",
@@ -107,6 +107,8 @@
     "paysAsHint": "Fixed once time off of this type is recorded, so pay already recorded never moves.",
     "paysAsLocked": "Time off of this type is recorded, so this can’t change. Add a new type to pay it another way.",
     "paidAs": "Paid as {kind}",
+    "paidSeparately": "Outside the export",
+    "separateHint": "For leave paid under a payroll policy of its own, such as parental leave. It’s tracked and shown on timesheets, but it isn’t PTO or sick time, and it isn’t in the payroll export.",
     "archived": "Archived",
     "edit": "Edit",
     "editFor": "Edit {name}",

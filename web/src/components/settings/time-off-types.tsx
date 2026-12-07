@@ -72,8 +72,10 @@ function TypeDialog({ type, onClose }: { type?: TimeOffType; onClose: () => void
                 options={[
                   { value: 'vacation', label: tc('paysAs.vacation') },
                   { value: 'sick', label: tc('paysAs.sick') },
+                  { value: 'separate', label: tc('paysAs.separate') },
                 ]}
               />
+              {paysAs === 'separate' && <p className="mt-1 text-xs text-muted-foreground">{t('separateHint')}</p>}
               <p className="mt-1 text-xs text-muted-foreground">{t('paysAsHint')}</p>
             </>
           )}
@@ -133,7 +135,7 @@ export function TimeOffTypes() {
               <span className="min-w-0 flex-1 font-medium">{type.name}</span>
               {type.archived && <Chip tone="neutral">{t('archived')}</Chip>}
               <span className="w-28 text-xs text-muted-foreground">
-                {t('paidAs', { kind: tc(`paysAs.${type.paysAs}`) })}
+                {type.paysAs === 'separate' ? t('paidSeparately') : t('paidAs', { kind: tc(`paysAs.${type.paysAs}`) })}
               </span>
               <span className="flex gap-1">
                 <Button

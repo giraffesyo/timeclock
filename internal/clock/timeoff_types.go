@@ -15,7 +15,7 @@ import (
 // TimeOffTypeInput is a time off type as an admin enters it.
 type TimeOffTypeInput struct {
 	Name     string `json:"name" minLength:"1" maxLength:"60"`
-	PaysAs   string `json:"paysAs" enum:"vacation,sick" doc:"How payroll pays it: vacation is PTO. Fixed once time off of the type is recorded."`
+	PaysAs   string `json:"paysAs" enum:"vacation,sick,separate" doc:"How payroll pays it: vacation is PTO; separate is paid outside the payroll export, under a policy of its own. Fixed once time off of the type is recorded."`
 	Archived bool   `json:"archived,omitempty" doc:"Stop offering it for new time off."`
 }
 
@@ -119,7 +119,7 @@ func seedTimeOffTypes(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 // SaveTimeOffType adds a time off type, or with an id renames, archives or
 // restores one. How a type is paid is fixed once it has time off, so pay
-// already recorded never moves between PTO and sick.
+// already recorded never moves between PTO, sick and outside the export.
 func (s *Service) SaveTimeOffType(ctx context.Context, actor Actor, id uuid.UUID, in TimeOffTypeInput) (TimeOffType, error) {
 	if !actor.Admin {
 		return TimeOffType{}, forbidden("only an admin changes time off types")
@@ -128,8 +128,8 @@ func (s *Service) SaveTimeOffType(ctx context.Context, actor Actor, id uuid.UUID
 	if name == "" {
 		return TimeOffType{}, requiredField("name")
 	}
-	if in.PaysAs != Vacation && in.PaysAs != Sick {
-		return TimeOffType{}, invalidField("paysAs", "must be vacation or sick")
+	if in.PaysAs != Vacation && in.PaysAs != Sick && in.PaysAs != Separate {
+		return TimeOffType{}, invalidField("paysAs", "must be vacation, sick or separate")
 	}
 	var out TimeOffType
 	err := s.tx(ctx, "", func(tx querier) error {
