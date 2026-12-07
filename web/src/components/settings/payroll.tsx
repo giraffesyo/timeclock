@@ -34,6 +34,7 @@ function toDraft(s: Settings): Draft {
     weekStart: s.weekStart,
     submitTimesheets: s.submitTimesheets,
     holidayPay: s.holidayPay,
+    timeOffPay: s.timeOffPay,
     approveTimesheets: s.approveTimesheets,
     approveTimeOff: s.approveTimeOff,
     requireProject: s.requireProject,
@@ -73,6 +74,7 @@ export function PayrollSettings() {
     overtimeWeeklyHours: overtime,
     submitTimesheets: draft.submitTimesheets,
     holidayPay: draft.holidayPay,
+    timeOffPay: draft.timeOffPay,
     approveTimesheets: draft.approveTimesheets,
     approveTimeOff: draft.approveTimeOff,
     requireProject: draft.requireProject,
@@ -96,6 +98,7 @@ export function PayrollSettings() {
     next.overtimeWeeklyHours !== settings.overtimeWeeklyHours ||
     next.submitTimesheets !== settings.submitTimesheets ||
     next.holidayPay !== settings.holidayPay ||
+    next.timeOffPay !== settings.timeOffPay ||
     next.approveTimesheets !== settings.approveTimesheets ||
     next.approveTimeOff !== settings.approveTimeOff ||
     next.requireProject !== settings.requireProject ||
@@ -221,12 +224,20 @@ export function PayrollSettings() {
         </Panel>
 
         <Panel title={t('holidayPay.title')}>
-          <SwitchRow
-            label={t('holidayPay.label')}
-            hint={draft.holidayPay ? t('holidayPay.on') : t('holidayPay.off')}
-            value={draft.holidayPay}
-            onChange={(v) => set('holidayPay', v)}
-          />
+          <div className="space-y-4">
+            <SwitchRow
+              label={t('holidayPay.label')}
+              hint={draft.holidayPay ? t('holidayPay.on') : t('holidayPay.off')}
+              value={draft.holidayPay}
+              onChange={(v) => set('holidayPay', v)}
+            />
+            <SwitchRow
+              label={t('timeOffPay.label')}
+              hint={draft.timeOffPay ? t('timeOffPay.on') : t('timeOffPay.off')}
+              value={draft.timeOffPay}
+              onChange={(v) => set('timeOffPay', v)}
+            />
+          </div>
         </Panel>
 
         <Panel title={t('entries.title')}>

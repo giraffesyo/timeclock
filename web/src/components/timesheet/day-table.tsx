@@ -136,6 +136,11 @@ export function DayTable({
                             {d.holidayName}
                           </Chip>
                         )}
+                        {d.unpaidTimeOff > 0 && (
+                          <Chip tone="neutral" className="whitespace-nowrap" hint={t('unpaidHint')}>
+                            {t('unpaid', { hours: format.number(d.unpaidTimeOff) })}
+                          </Chip>
+                        )}
                         {dayEntries.length > 0 && (
                           <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:inline">
                             {t('entryCount', { count: dayEntries.length })}

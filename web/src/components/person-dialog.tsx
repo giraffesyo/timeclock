@@ -18,6 +18,7 @@ const current = (p: Person): PersonUpdate => ({
   active: p.active,
   submitsTimesheets: p.submitsTimesheetsOverride,
   holidayPay: p.holidayPayOverride,
+  timeOffPay: p.timeOffPayOverride,
 });
 
 /** One person's settings, saved together. */
@@ -100,6 +101,19 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
           >
             <option value="">
               {t('holidayPayDefault', { value: settings.holidayPay ? t('paid') : t('notPaid') })}
+            </option>
+            <option value="true">{t('paid')}</option>
+            <option value="false">{t('notPaid')}</option>
+          </select>
+        </Field>
+        <Field label={t('columns.timeOffPay')} hint={t('timeOffPayHint')}>
+          <select
+            className={controlClass}
+            value={draft.timeOffPay == null ? '' : String(draft.timeOffPay)}
+            onChange={(e) => set({ timeOffPay: e.target.value === '' ? null : e.target.value === 'true' })}
+          >
+            <option value="">
+              {t('timeOffPayDefault', { value: settings.timeOffPay ? t('paid') : t('notPaid') })}
             </option>
             <option value="true">{t('paid')}</option>
             <option value="false">{t('notPaid')}</option>
