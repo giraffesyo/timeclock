@@ -221,7 +221,7 @@ function TimerPage() {
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2">
         <WeekNav
           week={week}
-          ahead={settings.allowPlannedTime}
+          ahead={settings.plannedTime === 'year'}
           onChange={(day) => navigate({ search: (s) => ({ ...s, day }), replace: true })}
         />
         <div className="flex items-baseline gap-2">

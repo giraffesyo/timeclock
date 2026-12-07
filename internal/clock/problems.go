@@ -65,7 +65,7 @@ var (
 		Code:   "in_the_future",
 		Status: http.StatusUnprocessableEntity,
 		Title:  "Time in the future",
-		Doc:    "Worked time can't end in the future, unless the organization allows planned time, and then no more than a year ahead. A running clock can't start in the future.",
+		Doc:    "Worked time can't end in the future, unless the organization allows planned time, and then no later than the end of the person's day or a year ahead, as it allows. A running clock can't start in the future.",
 	})
 	ErrPlannedTime = Problems.Define(problem.Type{
 		Code:   "planned_time_in_period",

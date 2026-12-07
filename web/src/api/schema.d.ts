@@ -1824,8 +1824,6 @@ export interface components {
              * @example https://example.com/api/schemas/Settings.json
              */
             readonly $schema?: string;
-            /** @description Entries may be recorded ahead of time, up to a year out. Planned time counts toward hours, overtime and payroll only as it passes, and a timesheet can't be submitted while its period still has some. */
-            allowPlannedTime: boolean;
             /** @description Time off waits for the person's manager or an admin. */
             approveTimeOff: boolean;
             /** @description A submitted timesheet waits for the person's manager or an admin. */
@@ -1849,6 +1847,11 @@ export interface components {
             overtimeWeeklyHours: number;
             /** @enum {string} */
             payCycle: "weekly" | "biweekly" | "semimonthly" | "monthly";
+            /**
+             * @description How far ahead entries may be recorded: off, up to now; today, up to the end of the person's day; year, up to a year out. Planned time counts toward hours, overtime and payroll only as it passes, and a timesheet can't be submitted while its period still has some.
+             * @enum {string}
+             */
+            plannedTime: "off" | "today" | "year";
             /** @description Every time entry has a description. */
             requireDescription: boolean;
             /** @description Every time entry names a project. */

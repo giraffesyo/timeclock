@@ -23,7 +23,7 @@ import { cn } from '@/lib/cn';
 import { morph } from '@/lib/morph';
 import { type CalendarEvent, type Entry, useAdjustEntry, useRememberMeeting, useSaveEntry } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import { type Day, hoursMinutes, timeInput } from '@/lib/time';
+import { type Day, dayOf, hoursMinutes, timeInput } from '@/lib/time';
 import {
   clamp,
   dayBounds,
@@ -123,7 +123,7 @@ export function DayTimeline({
   const format = useFormatter();
   const errorMessage = useErrorMessage();
   const { today, settings } = useSession();
-  const planning = settings.allowPlannedTime;
+  const { plannedTime } = settings;
   const zone = useZone(personId ?? entries[0]?.personId);
   const projectName = useProjectName();
   const adjust = useAdjustEntry();
@@ -161,9 +161,15 @@ export function DayTimeline({
   const isToday = day === today;
   const now = useNow(15_000, isToday);
   const bounds = dayBounds(day, zone);
-  // Time can't be recorded in the future, unless the organization allows planned time.
-  const cap = planning ? bounds.end : clamp(Math.floor(now / SNAP) * SNAP, bounds.start, bounds.end);
-  const editable = !readOnly && (planning || day <= today);
+  // Time can't be recorded in the future, unless the organization allows
+  // planned time: to the end of the person's own day, or of any day ahead.
+  const todayEnd = plannedTime === 'today' ? dayBounds(dayOf(new Date(now).toISOString(), zone), zone).end : 0;
+  const capOf = (b: Span) =>
+    plannedTime === 'year'
+      ? b.end
+      : clamp(plannedTime === 'today' ? todayEnd : Math.floor(now / SNAP) * SNAP, b.start, b.end);
+  const cap = capOf(bounds);
+  const editable = !readOnly && (plannedTime === 'year' || day <= today);
 
   const laidOut = entries
     .map((entry) => {
@@ -416,9 +422,7 @@ export function DayTimeline({
           )
             return;
           const targetBounds = dayBounds(targetDay, zone);
-          const targetCap = planning
-            ? targetBounds.end
-            : clamp(Math.floor(now / SNAP) * SNAP, targetBounds.start, targetBounds.end);
+          const targetCap = capOf(targetBounds);
           if (targetCap - targetBounds.start < size) return;
           const r = target.getBoundingClientRect();
           const targetInstant = dayScale(targetDay, zone).instant(

@@ -13,7 +13,7 @@ func TestPlannedTimeIsRefusedUnlessAllowed(t *testing.T) {
 	_, err := f.CreateEntry(ctx, f.ada, EntryInput{StartedAt: f.time("2026-10-02 18:00"), EndedAt: &end})
 	wantProblem(t, err, "in_the_future")
 
-	f.settings(func(s *Settings) { s.AllowPlannedTime, s.RequireProject = true, false })
+	f.settings(func(s *Settings) { s.PlannedTime, s.RequireProject = PlannedYear, false })
 	if _, err := f.CreateEntry(ctx, f.ada, EntryInput{StartedAt: f.time("2026-10-02 18:00"), EndedAt: &end}); err != nil {
 		t.Fatalf("planned time refused: %v", err)
 	}
@@ -30,10 +30,43 @@ func TestPlannedTimeIsRefusedUnlessAllowed(t *testing.T) {
 	wantProblem(t, err, "in_the_future")
 }
 
+func TestSameDayPlannedTimeEndsAtMidnight(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	f.settings(func(s *Settings) { s.PlannedTime, s.RequireProject = PlannedToday, false })
+	// It is Friday 17:00: the rest of today is open, up to midnight.
+	f.work(f.ada, "2026-10-02 19:00", "2026-10-02 21:00")
+	f.work(f.ada, "2026-10-02 22:00", "2026-10-03 00:00")
+	for _, s := range [][2]string{
+		{"2026-10-02 23:00", "2026-10-03 00:30"}, // runs past midnight
+		{"2026-10-03 09:00", "2026-10-03 10:00"}, // tomorrow
+	} {
+		end := f.time(s[1])
+		_, err := f.CreateEntry(ctx, f.ada, EntryInput{StartedAt: f.time(s[0]), EndedAt: &end})
+		wantProblem(t, err, "in_the_future")
+	}
+	// A running clock still starts now or earlier.
+	running, err := f.ClockIn(ctx, f.ada, nil, "Now")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.UpdateEntry(ctx, f.ada, running.ID, EntryInput{StartedAt: f.time("2026-10-02 18:30"), Note: "Now"})
+	wantProblem(t, err, "in_the_future")
+
+	// The day is the person's own: in Los Angeles, Friday runs to 02:00 in Chicago.
+	if _, err := f.SetOwnTimezone(ctx, f.bob, "America/Los_Angeles"); err != nil {
+		t.Fatal(err)
+	}
+	f.work(f.bob, "2026-10-03 00:30", "2026-10-03 02:00")
+	end := f.time("2026-10-03 02:30")
+	_, err = f.CreateEntry(ctx, f.bob, EntryInput{StartedAt: f.time("2026-10-03 01:00"), EndedAt: &end})
+	wantProblem(t, err, "in_the_future")
+}
+
 func TestPlannedTimeCountsAsItPasses(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
-	f.settings(func(s *Settings) { s.AllowPlannedTime, s.RequireProject = true, false })
+	f.settings(func(s *Settings) { s.PlannedTime, s.RequireProject = PlannedYear, false })
 	// It is Friday 17:00.
 	f.work(f.ada, "2026-10-02 09:00", "2026-10-02 12:00") // done: 3 h
 	f.work(f.ada, "2026-10-02 16:00", "2026-10-02 18:00") // under way: 1 h so far
@@ -86,7 +119,7 @@ func TestPlannedTimeIsNotALongEntryUntilItIs(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	f.settings(func(s *Settings) {
-		s.AllowPlannedTime, s.RequireProject = true, false
+		s.PlannedTime, s.RequireProject = PlannedYear, false
 		s.LongEntryHours = 4
 	})
 	// A planned six-hour entry starting in an hour isn't long yet: none of it has passed.

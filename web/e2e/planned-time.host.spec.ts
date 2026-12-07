@@ -46,12 +46,13 @@ test('planned time is closed until an admin allows it, then shows as planned and
 
   // An admin allows it in Settings.
   await admin.goto('/timeclock/settings');
-  const toggle = admin.getByRole('switch', { name: 'Allow planned time' });
-  await expect(admin.getByText('Off: time can be recorded up to now, not ahead.')).toBeVisible();
-  await toggle.click();
-  await expect(admin.getByText(/counts toward hours, overtime and payroll only as it passes/)).toBeVisible();
+  const level = admin.getByRole('combobox', { name: 'Planned time' });
+  await expect(level).toHaveValue('off');
+  await expect(admin.getByText('Time can be recorded up to now, not ahead.')).toBeVisible();
+  await level.selectOption({ label: 'Up to a year ahead' });
+  await expect(admin.getByText(/up to a year out, such as a scheduled shift/)).toBeVisible();
   await admin.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect.poll(async () => (await api(admin, 'get', '/me')).settings.allowPlannedTime).toBe(true);
+  await expect.poll(async () => (await api(admin, 'get', '/me')).settings.plannedTime).toBe('year');
 
   // Now it's accepted, up to a year out and no further.
   await api(ada, 'post', '/entries', entry(shift, shift.plus({ hours: 2 })));
@@ -87,12 +88,44 @@ test('planned time is closed until an admin allows it, then shows as planned and
   await expect(ada.getByRole('button', { name: 'Next pay period' })).toBeEnabled();
 });
 
+test('same-day planned time runs to midnight and no further', async ({ browser }) => {
+  const org = workspaceKey('planned-today');
+  const admin = await as(browser, 'admin@host.test', org);
+  const project = await api(admin, 'post', '/projects', { name: 'Fieldwork', billable: false });
+  const ada = await as(browser, 'ada@host.test', org);
+  const zone: string = (await api(ada, 'get', '/me')).settings.timezone;
+
+  await admin.goto('/timeclock/settings');
+  await admin.getByRole('combobox', { name: 'Planned time' }).selectOption({ label: 'Later the same day' });
+  await expect(admin.getByText(/rest of their day, up to midnight/)).toBeVisible();
+  await admin.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(async () => (await api(admin, 'get', '/me')).settings.plannedTime).toBe('today');
+
+  const midnight = DateTime.now().setZone(zone).plus({ days: 1 }).startOf('day');
+  const entry = (start: DateTime, end: DateTime) => ({
+    projectId: project.id,
+    note: 'Rest of the shift',
+    startedAt: start.toUTC().toISO(),
+    endedAt: end.toUTC().toISO(),
+  });
+  // The rest of today is open, up to midnight.
+  const start = DateTime.max(DateTime.now().setZone(zone), midnight.minus({ hours: 1 }));
+  await api(ada, 'post', '/entries', entry(start, midnight));
+  // Tomorrow isn't, and neither are the weeks ahead.
+  const tomorrow = await ada.request.post('/timeclock/api/v1/entries', {
+    data: entry(midnight.plus({ hours: 9 }), midnight.plus({ hours: 10 })),
+  });
+  expect(tomorrow.status()).toBe(422);
+  await ada.goto('/timeclock/');
+  await expect(ada.getByRole('button', { name: 'Next week' })).toBeDisabled();
+});
+
 test('planned time drags into another day ahead and keeps its length', async ({ browser }) => {
   const org = workspaceKey('planned-drag');
   const admin = await as(browser, 'admin@host.test', org);
   const project = await api(admin, 'post', '/projects', { name: 'Fieldwork', billable: false });
   const { settings } = await api(admin, 'get', '/me');
-  await api(admin, 'put', '/settings', { ...settings, allowPlannedTime: true });
+  await api(admin, 'put', '/settings', { ...settings, plannedTime: 'year' });
   const ada = await as(browser, 'ada@host.test', org);
   const zone: string = (await api(ada, 'get', '/me')).settings.timezone;
   // Next week's Monday: wholly ahead, whatever the time now.
