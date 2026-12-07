@@ -57,7 +57,7 @@ function WeekList({
 }: {
   week: Day[];
   entries: Entry[];
-  locked: boolean;
+  locked: (day: Day) => boolean;
   /** Whose week; absent is the caller's. */
   personId?: string;
 }) {
@@ -101,7 +101,7 @@ function WeekList({
               />
             </span>
           </div>
-          {d.entries.length > 0 && <EntryList entries={d.entries} day={d.day} readOnly={locked} />}
+          {d.entries.length > 0 && <EntryList entries={d.entries} day={d.day} readOnly={locked(d.day)} />}
         </section>
       ))}
     </div>
@@ -261,12 +261,7 @@ function TimerPage() {
         ) : view === 'calendar' ? (
           <WeekCalendar week={week} entries={entries.data} readOnly={lockedDay} personId={personId} />
         ) : (
-          <WeekList
-            week={week}
-            entries={entries.data}
-            locked={lockedDay(first) && lockedDay(last)}
-            personId={personId}
-          />
+          <WeekList week={week} entries={entries.data} locked={lockedDay} personId={personId} />
         )}
       </div>
 

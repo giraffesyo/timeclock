@@ -85,6 +85,20 @@ test('the clock starts and stops', async ({ me }) => {
   await expectTab(page, 'Stopped · Timeclock', '/favicon.svg');
 });
 
+test('a favorite starts the clock by touch', async ({ me }, testInfo) => {
+  const { page, api } = me;
+  await api.post('/clock/favorites', { note: 'Morning triage', projectId: await api.project('Acme / Support') });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Favorites', exact: true }).tap();
+  const dialog = page.getByRole('dialog', { name: 'Favorites', exact: true });
+  const favorite = dialog.getByRole('option', { name: /Morning triage/ });
+  await expect(favorite).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('favorites-mobile.png') });
+  await favorite.tap();
+  await expect(dialog).toBeHidden();
+  await expectTab(page, 'Morning triage · Timeclock', '/favicon-running.svg');
+});
+
 for (const path of ['/', '/?view=list', '/overview', '/timesheet', '/time-off', '/reports']) {
   test(`${path} fits the screen`, async ({ me }) => {
     const { page, api } = me;

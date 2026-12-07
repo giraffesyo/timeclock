@@ -12,13 +12,16 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/parallelworks/foundation/pgdb/pgdbtest"
+	"github.com/parallelworks/foundation/problem"
 	"golang.org/x/oauth2"
 
 	"github.com/giraffesyo/timeclock"
 	"github.com/giraffesyo/timeclock/host"
+	"github.com/giraffesyo/timeclock/internal/clock"
 )
 
 // directory is a host's people, as a test knows them.
@@ -194,6 +197,56 @@ func TestMountedInAHost(t *testing.T) {
 	h.ServeHTTP(out, req)
 	if out.Code != http.StatusForbidden {
 		t.Fatalf("cross-site clock in: %d", out.Code)
+	}
+}
+
+func TestSplitEntryAPI(t *testing.T) {
+	h := mounted(t)
+	const api = "/timeclock/api/v1"
+	rec, _ := call(t, h, "pat", http.MethodPost, api+"/projects", `{"name":"Build","billable":false}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create project: %d %s", rec.Code, rec.Body)
+	}
+	var project clock.Project
+	if err := json.Unmarshal(rec.Body.Bytes(), &project); err != nil {
+		t.Fatal(err)
+	}
+	rec, _ = call(t, h, "ada", http.MethodPost, api+"/entries", `{"startedAt":"2020-01-01T09:00:00Z","endedAt":"2020-01-01T11:00:00Z","note":"Review","projectId":"`+project.ID.String()+`"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create entry: %d %s", rec.Code, rec.Body)
+	}
+	var original clock.Entry
+	if err := json.Unmarshal(rec.Body.Bytes(), &original); err != nil {
+		t.Fatal(err)
+	}
+	path := api + "/entries/" + original.ID.String() + "/split"
+
+	for _, body := range []string{`{}`, `{"splitAt":"2020-01-01T11:00:00Z"}`} {
+		rec, _ := call(t, h, "ada", http.MethodPost, path, body)
+		var fail problem.Problem
+		if err := json.Unmarshal(rec.Body.Bytes(), &fail); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != http.StatusUnprocessableEntity || len(fail.Errors) != 1 || fail.Errors[0].Pointer != problem.Pointer("splitAt") {
+			t.Fatalf("split with %s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+
+	rec, _ = call(t, h, "ada", http.MethodPost, path, `{"splitAt":"2020-01-01T11:00:00.123+01:00"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("split: %d %s", rec.Code, rec.Body)
+	}
+	var split clock.SplitEntryResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &split); err != nil {
+		t.Fatal(err)
+	}
+	first, second := split.Entry, split.NewEntry
+	if first.ID != original.ID || second.ID == original.ID || !first.StartedAt.Equal(original.StartedAt) ||
+		first.EndedAt == nil || first.EndedAt.UTC().Format(time.RFC3339Nano) != "2020-01-01T10:00:00.123Z" ||
+		!second.StartedAt.Equal(*first.EndedAt) || second.EndedAt == nil || !second.EndedAt.Equal(*original.EndedAt) ||
+		first.Note != original.Note || second.Note != original.Note || first.ProjectID == nil || *first.ProjectID != project.ID ||
+		second.ProjectID == nil || *second.ProjectID != project.ID {
+		t.Fatalf("split response: %s", rec.Body)
 	}
 }
 

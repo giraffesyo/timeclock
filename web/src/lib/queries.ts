@@ -78,6 +78,32 @@ export function useEntries(from: Day, to: Day, person?: string) {
   });
 }
 
+export function useFavorites(enabled = true) {
+  return useQuery({
+    queryKey: ['clock-favorites'],
+    queryFn: async () => unwrap(await api.GET('/api/v1/clock/favorites')).favorites ?? [],
+    enabled,
+  });
+}
+
+export function usePinFavorite() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { note?: string; projectId?: string }) =>
+      unwrap(await api.POST('/api/v1/clock/favorites', { body })),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['clock-favorites'] }),
+  });
+}
+
+export function useUnpinFavorite() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE('/api/v1/clock/favorites/{id}', { params: { path: { id } } })),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['clock-favorites'] }),
+  });
+}
+
 /** The caller's Google Calendar events on a range of days, when the host reads their calendar. */
 export function useCalendarEvents(from: Day, to: Day, enabled: boolean) {
   return useQuery({
@@ -254,6 +280,12 @@ export function useSaveEntry() {
     id
       ? unwrap(await api.PUT('/api/v1/entries/{id}', { params: { path: { id } }, body }))
       : unwrap(await api.POST('/api/v1/entries', { body })),
+  );
+}
+
+export function useSplitEntry() {
+  return useWrite(async ({ id, ...body }: Schemas['Split-entryRequest'] & { id: string }) =>
+    unwrap(await api.POST('/api/v1/entries/{id}/split', { params: { path: { id } }, body })),
   );
 }
 

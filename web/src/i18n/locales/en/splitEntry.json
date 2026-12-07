@@ -1,0 +1,19 @@
+{
+  "title": "Split entry",
+  "description": "Choose where to divide this entry into two. The total time stays the same.",
+  "position": "Split position",
+  "drag": "Drag the divider or use the arrow keys to move it.",
+  "first": "First entry",
+  "second": "Second entry",
+  "range": "{start} – {end}",
+  "duration": "{hours}:{minutes}:{seconds}",
+  "seconds": "{seconds} s",
+  "date": "Split date",
+  "time": "Split time",
+  "offset": "Time offset",
+  "offsetValue": "UTC{offset}",
+  "invalid": "Choose a date and time after the start and before the end of the entry.",
+  "unavailable": "This entry can’t be split.",
+  "failed": "Couldn’t split the entry.",
+  "submit": "Split"
+}

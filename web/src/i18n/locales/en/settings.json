@@ -371,6 +371,7 @@
       "entry_create": "Added time",
       "entry_update": "Changed time",
       "entry_delete": "Deleted time",
+      "entry_split": "Split time",
       "time_off_request": "Recorded time off",
       "time_off_cancel": "Cancelled time off",
       "time_off_approved": "Approved time off",

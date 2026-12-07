@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/giraffesyo/timeclock/internal/messages"
 )
 
 // zoneExpr is the time zone an entry's days are cut in: its person's own,
@@ -63,7 +65,11 @@ func (s *Service) Running(ctx context.Context, actor Actor) (*Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	e, err := scanEntry(s.pool.QueryRow(ctx, entrySelect+` WHERE e.workspace_id = $W AND e.person_id = $2 AND e.ended_at IS NULL`, cfg.Timezone, actor.ID))
+	return runningEntry(ctx, s.pool, cfg.Timezone, actor.ID)
+}
+
+func runningEntry(ctx context.Context, q querier, zone, personID string) (*Entry, error) {
+	e, err := scanEntry(q.QueryRow(ctx, entrySelect+` WHERE e.workspace_id = $W AND e.person_id = $2 AND e.ended_at IS NULL`, zone, personID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil //nolint:nilnil // no running clock is an answer, not an error
 	}
@@ -168,6 +174,23 @@ func checkDescription(cfg Settings, note string) error {
 	return nil
 }
 
+func (s *Service) startClock(ctx context.Context, tx querier, cfg Settings, personID string, projectID *uuid.UUID, note string, start time.Time) (uuid.UUID, error) {
+	if err := s.checkSpan(ctx, tx, cfg, personID, start, nil); err != nil {
+		return uuid.Nil, err
+	}
+	id := newID()
+	if _, err := tx.Exec(ctx, `INSERT INTO time_entries (id, workspace_id, person_id, project_id, started_at, note, source, created_by)
+		VALUES ($1, $W, $2, $3, $4, $5, 'clock', $2)`, id, personID, projectID, start, note); err != nil {
+		return uuid.Nil, fmt.Errorf("start clock: %w", err)
+	}
+	return id, nil
+}
+
+func finishClock(ctx context.Context, tx querier, id uuid.UUID, end time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE time_entries SET ended_at = $2, updated_at = now() WHERE id = $1 AND workspace_id = $W`, id, end)
+	return err
+}
+
 // ClockIn starts the actor's clock. Required fields can be filled in while it runs.
 func (s *Service) ClockIn(ctx context.Context, actor Actor, projectID *uuid.UUID, note string) (Entry, error) {
 	var out Entry
@@ -186,14 +209,9 @@ func (s *Service) ClockIn(ctx context.Context, actor Actor, projectID *uuid.UUID
 		if err := checkProject(ctx, tx, Settings{}, projectID); err != nil {
 			return err
 		}
-		start := s.now().Truncate(time.Second)
-		if err := s.checkSpan(ctx, tx, cfg, actor.ID, start, nil); err != nil {
+		id, err := s.startClock(ctx, tx, cfg, actor.ID, projectID, strings.TrimSpace(note), s.now().Truncate(time.Second))
+		if err != nil {
 			return err
-		}
-		id := newID()
-		if _, err := tx.Exec(ctx, `INSERT INTO time_entries (id, workspace_id, person_id, project_id, started_at, note, source, created_by)
-			VALUES ($1, $W, $2, $3, $4, $5, 'clock', $2)`, id, actor.ID, projectID, start, strings.TrimSpace(note)); err != nil {
-			return fmt.Errorf("clock in: %w", err)
 		}
 		out, err = scanEntry(tx.QueryRow(ctx, entrySelect+` WHERE e.id = $2 AND e.workspace_id = $W`, cfg.Timezone, id))
 		return err
@@ -238,16 +256,12 @@ func (s *Service) Switch(ctx context.Context, actor Actor, projectID *uuid.UUID,
 				return fmt.Errorf("retag running clock: %w", err)
 			}
 		} else {
-			if _, err := tx.Exec(ctx, `UPDATE time_entries SET ended_at = $2, updated_at = now() WHERE id = $1 AND workspace_id = $W`, id, now); err != nil {
+			if err := finishClock(ctx, tx, id, now); err != nil {
 				return fmt.Errorf("stop running clock: %w", err)
 			}
-			if err := s.checkSpan(ctx, tx, cfg, actor.ID, now, nil); err != nil {
+			id, err = s.startClock(ctx, tx, cfg, actor.ID, projectID, note, now)
+			if err != nil {
 				return err
-			}
-			id = newID()
-			if _, err := tx.Exec(ctx, `INSERT INTO time_entries (id, workspace_id, person_id, project_id, started_at, note, source, created_by)
-				VALUES ($1, $W, $2, $3, $4, $5, 'clock', $2)`, id, actor.ID, projectID, now, note); err != nil {
-				return fmt.Errorf("start clock: %w", err)
 			}
 		}
 		out, err = scanEntry(tx.QueryRow(ctx, entrySelect+` WHERE e.id = $2 AND e.workspace_id = $W`, cfg.Timezone, id))
@@ -286,7 +300,7 @@ func (s *Service) ClockOut(ctx context.Context, actor Actor) (Entry, error) {
 		if !end.After(start) {
 			end = start.Add(time.Second)
 		}
-		if _, err := tx.Exec(ctx, `UPDATE time_entries SET ended_at = $2, updated_at = now() WHERE id = $1 AND workspace_id = $W`, id, end); err != nil {
+		if err := finishClock(ctx, tx, id, end); err != nil {
 			return fmt.Errorf("clock out: %w", err)
 		}
 		out, err = scanEntry(tx.QueryRow(ctx, entrySelect+` WHERE e.id = $2 AND e.workspace_id = $W`, cfg.Timezone, id))
@@ -415,6 +429,64 @@ func (s *Service) UpdateEntry(ctx context.Context, actor Actor, id uuid.UUID, in
 		return audit(ctx, tx, actor, "entry.update", p.ID, map[string]any{"before": before, "after": out})
 	})
 	return out, err
+}
+
+// SplitEntry divides a finished entry without changing the time or work recorded.
+func (s *Service) SplitEntry(ctx context.Context, actor Actor, id uuid.UUID, splitAt time.Time) (SplitEntryResult, error) {
+	p, err := s.entryForWrite(ctx, actor, id)
+	if err != nil {
+		return SplitEntryResult{}, err
+	}
+	var out SplitEntryResult
+	err = s.tx(ctx, p.ID, func(tx querier) error {
+		cfg, err := settings(ctx, tx)
+		if err != nil {
+			return err
+		}
+		const byID = entrySelect + ` WHERE e.id = $2 AND e.workspace_id = $W`
+		before, err := scanEntry(tx.QueryRow(ctx, byID, cfg.Timezone, id))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return notFound("entry")
+		}
+		if err != nil {
+			return fmt.Errorf("read entry: %w", err)
+		}
+		if before.Locked {
+			return ErrLocked.New("")
+		}
+		if before.EndedAt == nil {
+			return invalidField("splitAt", messages.T("entry.splitRunning", nil))
+		}
+		// Validate at the database's precision so both halves have positive duration.
+		splitAt = splitAt.Truncate(time.Microsecond)
+		if !splitAt.After(before.StartedAt) || !splitAt.Before(*before.EndedAt) {
+			return invalidField("splitAt", messages.T("entry.splitOutside", nil))
+		}
+		if _, err := tx.Exec(ctx, `UPDATE time_entries SET ended_at = $2, updated_at = now() WHERE id = $1 AND workspace_id = $W`, id, splitAt); err != nil {
+			return fmt.Errorf("shorten split entry: %w", err)
+		}
+		secondID := newID()
+		// Keep the existing work, even if the project was archived or the workspace rules changed.
+		if _, err := tx.Exec(ctx, `INSERT INTO time_entries (id, workspace_id, person_id, project_id, started_at, ended_at, note, source, created_by)
+			VALUES ($1, $W, $2, $3, $4, $5, $6, $7, $8)`,
+			secondID, p.ID, before.ProjectID, splitAt, before.EndedAt, before.Note, before.Source, actor.ID); err != nil {
+			return fmt.Errorf("insert split entry: %w", err)
+		}
+		if out.Entry, err = scanEntry(tx.QueryRow(ctx, byID, cfg.Timezone, id)); err != nil {
+			return fmt.Errorf("read shortened entry: %w", err)
+		}
+		if out.NewEntry, err = scanEntry(tx.QueryRow(ctx, byID, cfg.Timezone, secondID)); err != nil {
+			return fmt.Errorf("read split entry: %w", err)
+		}
+		return audit(ctx, tx, actor, "entry.split", p.ID, map[string]any{"before": before, "after": out.Entry, "newEntry": out.NewEntry})
+	})
+	return out, err
+}
+
+// SplitEntryResult holds the shortened original and the new second half.
+type SplitEntryResult struct {
+	Entry    Entry `json:"entry"`
+	NewEntry Entry `json:"newEntry"`
 }
 
 // DeleteEntry removes an entry.

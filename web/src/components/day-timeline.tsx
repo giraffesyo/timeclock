@@ -14,8 +14,10 @@ import {
 import { flushSync } from 'react-dom';
 import { useFormatter, useTranslations } from 'use-intl';
 import { CalendarEventPopover } from '@/components/calendar-event';
+import { EntryActionMenu } from '@/components/entry-action-menu';
 import { EntryDialog } from '@/components/entry-dialog';
 import { useProjectName } from '@/components/project-select';
+import { SplitEntryDialog } from '@/components/split-entry-dialog';
 import { TOOLTIP_ID } from '@/components/tooltip';
 import { cn } from '@/lib/cn';
 import { morph } from '@/lib/morph';
@@ -147,6 +149,7 @@ export function DayTimeline({
   const [earlier, setEarlier] = useState(0);
   const [later, setLater] = useState(0);
   const [editing, setEditing] = useState<Entry | null>(null);
+  const [splitting, setSplitting] = useState<Entry | null>(null);
   const [adding, setAdding] = useState<Span | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addNote, setAddNote] = useState('');
@@ -625,58 +628,70 @@ export function DayTimeline({
               />
             );
             // In hand, a block says when it now runs; at rest, what it is.
-            const text = inHand ? (
-              <BlockText name={range(b)} detail={span(b)} />
-            ) : (
-              <BlockText name={title} sub={b.entry.note ? name : undefined} detail={span(b)} locked={b.entry.locked} />
-            );
-            return (
-              <div
+            const text = (
+              <BlockText
                 key={b.entry.id}
-                data-entry={b.entry.id}
-                data-tooltip-id={!drag && !editing && tooltipEntries.has(b.entry.id) ? TOOLTIP_ID : undefined}
-                data-tooltip-content={tooltipEntries.has(b.entry.id) ? label : undefined}
-                className={cn(
-                  'tl-pos tl-block',
-                  !b.entry.projectId && 'tl-plain',
-                  b.running && 'tl-running',
-                  b.planned && 'tl-planned',
-                  b.entry.locked && 'tl-locked',
-                  b.clippedStart && 'tl-clipped-start',
-                  b.clippedEnd && 'tl-clipped-end',
-                  inHand && 'tl-held',
-                  inHand && drag?.destination && 'invisible',
-                )}
-                style={
-                  {
-                    ...place(b),
-                    '--lane': b.lane,
-                    '--lanes': b.lanes,
-                    '--hue': b.entry.projectId ? projectHue(b.entry.projectId) : 0,
-                  } as CSSProperties
-                }
+                name={inHand ? range(b) : title}
+                sub={!inHand && b.entry.note ? name : undefined}
+                detail={span(b)}
+                locked={!inHand && b.entry.locked}
+              />
+            );
+            const blockProps = {
+              'data-entry': b.entry.id,
+              'data-tooltip-id':
+                !drag && !editing && !splitting && tooltipEntries.has(b.entry.id) ? TOOLTIP_ID : undefined,
+              'data-tooltip-content': tooltipEntries.has(b.entry.id) ? label : undefined,
+              className: cn(
+                'tl-pos tl-block',
+                live && 'tl-block-actions',
+                !b.entry.projectId && 'tl-plain',
+                b.running && 'tl-running',
+                b.planned && 'tl-planned',
+                b.entry.locked && 'tl-locked',
+                b.clippedStart && 'tl-clipped-start',
+                b.clippedEnd && 'tl-clipped-end',
+                inHand && 'tl-held',
+                inHand && drag?.destination && 'invisible',
+              ),
+              style: {
+                ...place(b),
+                '--lane': b.lane,
+                '--lanes': b.lanes,
+                '--hue': b.entry.projectId ? projectHue(b.entry.projectId) : 0,
+              } as CSSProperties,
+            };
+            return live ? (
+              <EntryActionMenu
+                key={b.entry.id}
+                {...blockProps}
+                entry={b.entry}
+                title={title}
+                onEdit={() => openEntry(b.entry)}
+                onSplit={() => setSplitting(b.entry)}
               >
-                {live ? (
-                  <button
-                    type="button"
-                    className="tl-body"
-                    aria-label={t('editBlock', { block: label })}
-                    onPointerDown={(e) => beginMove(e, b)}
-                    onClick={(e) => activateEntry(e, b.entry)}
-                  >
-                    {text}
-                  </button>
-                ) : (
-                  <div
-                    className="tl-body"
-                    role="img"
-                    aria-label={b.entry.locked ? t('lockedBlock', { block: label }) : label}
-                  >
-                    {text}
-                  </div>
-                )}
-                {live && !b.clippedStart && slider('start')}
-                {live && !b.running && !b.clippedEnd && slider('end')}
+                <button
+                  type="button"
+                  className="tl-body"
+                  aria-label={t('editBlock', { block: label })}
+                  aria-keyshortcuts="Shift+F10 ContextMenu"
+                  onPointerDown={(e) => beginMove(e, b)}
+                  onClick={(e) => activateEntry(e, b.entry)}
+                >
+                  {text}
+                </button>
+                {!b.clippedStart && slider('start')}
+                {!b.running && !b.clippedEnd && slider('end')}
+              </EntryActionMenu>
+            ) : (
+              <div key={b.entry.id} {...blockProps}>
+                <div
+                  className="tl-body"
+                  role="img"
+                  aria-label={b.entry.locked ? t('lockedBlock', { block: label }) : label}
+                >
+                  {text}
+                </div>
               </div>
             );
           })}
@@ -805,6 +820,7 @@ export function DayTimeline({
           if (addMeeting) remember.mutate({ meeting: addMeeting, projectId: saved.projectId ?? undefined });
         }}
       />
+      {splitting && <SplitEntryDialog entry={splitting} onClose={() => setSplitting(null)} />}
       {openEvent && eventEl(openEvent.id) && (
         <CalendarEventPopover
           event={openEvent}

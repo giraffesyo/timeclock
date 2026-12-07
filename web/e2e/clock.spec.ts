@@ -180,6 +180,60 @@ test('taking a suggestion while the clock runs changes the running entry in plac
     .toMatchObject({ id: started.id, note: 'Ticket 42', projectId: await api.project('Acme / Support') });
 });
 
+test('favorites stay above recents and start or switch the clock by click or keyboard', async ({ me }, testInfo) => {
+  const { page, api } = me;
+  const week = lastWeek();
+  const platform = await api.project('Acme / Platform');
+  const support = await api.project('Acme / Support');
+  await api.entry('Acme / Platform', week.at(1, '09:00'), week.at(1, '10:00'), 'Review ticket 42');
+  await api.entry('Acme / Support', week.at(2, '09:00'), week.at(2, '10:00'), 'Unpinned follow-up');
+  await api.post('/clock/favorites', { note: 'Review ticket 42', projectId: platform });
+  await api.post('/clock/favorites', { note: 'Triage ticket 17', projectId: support });
+  await page.goto('/');
+
+  const trigger = page.getByRole('button', { name: 'Favorites', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Favorites', exact: true });
+  const search = dialog.getByRole('combobox', { name: 'Search work' });
+  await trigger.click();
+  await expect(search).toBeFocused();
+  await expect(dialog.getByRole('option')).toHaveText([
+    /^Review ticket 42.*Platform/,
+    /^Triage ticket 17.*Support/,
+    /^Unpinned follow-up.*Support/,
+  ]);
+  if (testInfo.project.name === 'chromium')
+    await page.screenshot({ path: testInfo.outputPath('favorites-desktop.png') });
+  await dialog.getByRole('option', { name: /Review ticket 42/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(note(page)).toHaveValue('Review ticket 42');
+  const first = (await api.get('/me')).running;
+  expect(first).toMatchObject({ note: 'Review ticket 42', projectId: platform });
+
+  await trigger.click();
+  await search.fill('17 Support');
+  await expect(dialog.getByRole('option')).toHaveCount(1);
+  await search.press('ArrowDown');
+  await search.press('Enter');
+  await expect(note(page)).toHaveValue('Triage ticket 17');
+  await expectTab(page, 'Triage ticket 17 · Timeclock', '/favicon-running.svg');
+  const second = (await api.get('/me')).running;
+  expect(second.id).not.toBe(first.id);
+  const { entries } = await api.get(RECENT());
+  expect(entries).toHaveLength(2);
+  expect(entries.find((entry: { id: string }) => entry.id === first.id).endedAt).toBe(second.startedAt);
+
+  await page.reload();
+  await note(page).fill('Unsaved draft');
+  await trigger.click();
+  await search.fill('17');
+  const response = page.waitForResponse((res) => res.url().endsWith('/activate') && res.ok());
+  await search.press('Enter');
+  await response;
+  await expect(note(page)).toHaveValue('Triage ticket 17');
+  expect((await api.get('/me')).running.id).toBe(second.id);
+  expect((await api.get(RECENT())).entries).toHaveLength(2);
+});
+
 test('a note still unsaved when the clock stops is kept', async ({ me }) => {
   const { page, api } = me;
   await api.clockInAgo('Acme / Platform', 10);

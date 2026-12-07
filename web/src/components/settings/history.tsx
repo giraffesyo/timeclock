@@ -15,6 +15,7 @@ const ACTIONS = {
   'entry.create': 'entry_create',
   'entry.update': 'entry_update',
   'entry.delete': 'entry_delete',
+  'entry.split': 'entry_split',
   'time_off.request': 'time_off_request',
   'time_off.cancel': 'time_off_cancel',
   'time_off.approved': 'time_off_approved',
