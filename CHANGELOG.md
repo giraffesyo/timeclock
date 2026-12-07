@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.29.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.28.2...timeclock-v0.29.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* allow planned time later the same day only ([#192](https://github.com/giraffesyo/timeclock/issues/192))
+
+### Features
+
+* add timer favorites and entry splitting ([#187](https://github.com/giraffesyo/timeclock/issues/187)) ([45aceae](https://github.com/giraffesyo/timeclock/commit/45aceae39acdecba5d519c47923224eba310a80b))
+* allow planned time later the same day only ([#192](https://github.com/giraffesyo/timeclock/issues/192)) ([48b3fc4](https://github.com/giraffesyo/timeclock/commit/48b3fc44a8b7d30103bcb3799aa1faa2011ca10a))
+* pay a time off type outside the payroll export ([#194](https://github.com/giraffesyo/timeclock/issues/194)) ([7ec0bee](https://github.com/giraffesyo/timeclock/commit/7ec0beeb5f6269c010c0a2a338967471a166fc3c))
+* set each person's start date ([#193](https://github.com/giraffesyo/timeclock/issues/193)) ([ab315d7](https://github.com/giraffesyo/timeclock/commit/ab315d76fca8b7f38905133567a5a04f4bfba4df))
+* set time off pay per person, like holiday pay ([#190](https://github.com/giraffesyo/timeclock/issues/190)) ([88b6590](https://github.com/giraffesyo/timeclock/commit/88b6590089187c4ac56de263d91c08a8a38adfc2))
+* show timer status in the browser tab ([#186](https://github.com/giraffesyo/timeclock/issues/186)) ([114c842](https://github.com/giraffesyo/timeclock/commit/114c8426eb8e0248da96c54240004e4493d6329c))
+
 ## [0.28.2](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.28.1...timeclock-v0.28.2) (2026-11-24)
 
 
