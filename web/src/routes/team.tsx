@@ -85,8 +85,9 @@ function Approvals() {
   // While the shown period is still open, the one before it is where late timesheets are.
   const previous = useTeam(addDays(period.start, -1), !ended);
 
-  // A manager's own timesheet waits for someone else.
-  const mine = (m: PeriodSummary) => admin || m.person.id !== me.id;
+  // What waits for the caller: their direct reports' timesheets, or everyone's for an admin.
+  // A manager's own waits for their manager, and someone further down for that person's own manager.
+  const mine = (m: PeriodSummary) => admin || (m.person.id !== me.id && m.person.managerId === me.id);
   const waitingIn = (list: PeriodSummary[]) =>
     list.filter((m) => m.timesheet?.status === 'submitted' && mine(m)).length;
   const missingIn = (list: PeriodSummary[]) =>

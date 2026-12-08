@@ -49,7 +49,7 @@
   "exceptions": {
     "loadFailed": "Couldn't load exceptions.",
     "scopeAll": "What to settle before payroll runs, for everyone.",
-    "scopeReports": "What to settle before payroll runs, for the people who report to you.",
+    "scopeReports": "What to settle before payroll runs, for everyone who reports to you, directly or through others.",
     "empty": "Nothing to look at. Everyone's time in this pay period is in order.",
     "count": "{count, plural, one {# exception} other {# exceptions}}",
     "filter": {
@@ -98,7 +98,7 @@
   "projects": {
     "loadFailed": "Couldn't load the project report.",
     "scopeAll": "Everyone's time by customer and project. A running clock isn't counted until it stops.",
-    "scopeReports": "Your time and your reports' time by customer and project. A running clock isn't counted until it stops.",
+    "scopeReports": "Your time and that of everyone who reports to you, directly or through others, by customer and project. A running clock isn't counted until it stops.",
     "scopeOwn": "Your time by customer and project. A running clock isn't counted until it stops.",
     "from": "From",
     "to": "To",
@@ -133,7 +133,7 @@
     "thisYear": "This year",
     "export": "Export CSV",
     "scopeAll": "Everyone's time off by type, for anyone who took some in the year shown, former employees too.",
-    "scopeReports": "Your time off and your reports' by type, for anyone who took some in the year shown.",
+    "scopeReports": "Your time off and that of everyone who reports to you, directly or through others, by type, for anyone who took some in the year shown.",
     "loadFailed": "Couldn't load the time off report.",
     "empty": "No time off was recorded in {year}.",
     "inactive": "Inactive",

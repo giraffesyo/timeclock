@@ -114,8 +114,9 @@ function TeamRow({
   const personMenu = usePersonMenu();
   const own = m.person.id === me.id;
   const waiting = m.timesheet?.status === 'submitted';
-  // Your own timesheet is your manager's or an admin's to decide.
-  const decidable = waiting && (!own || admin);
+  // A timesheet is its person's manager's or an admin's to decide: never your own,
+  // and not someone further down, whose own manager decides it.
+  const decidable = waiting && (admin || (!own && m.person.managerId === me.id));
   const open = () => navigate({ to: '/timesheet', search: { person: m.person.id, day: m.period.start } });
 
   const decisions: RowAction[] = decidable
@@ -137,7 +138,9 @@ function TeamRow({
           {t('sentBackNote', { note: m.timesheet.decisionNote })}
         </div>
       )}
-      {waiting && !decidable && <div className="mt-1 text-xs text-muted-foreground">{t('own')}</div>}
+      {waiting && !decidable && (
+        <div className="mt-1 text-xs text-muted-foreground">{own ? t('own') : t('theirManager')}</div>
+      )}
     </>
   );
 

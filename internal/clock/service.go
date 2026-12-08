@@ -288,10 +288,50 @@ func person(ctx context.Context, q querier, id string) (Person, error) {
 	return p, nil
 }
 
-// canView reports whether actor may see p's time: their own, their reports',
-// or anyone's for an admin.
-func canView(actor Actor, p Person) bool {
-	return actor.Admin || actor.ID == p.ID || (p.ManagerID != "" && p.ManagerID == actor.ID)
+// managerOf is a person's manager as it applies: their local override, or
+// else the host directory's. alias is the people table's alias, if any.
+func managerOf(alias string) string {
+	if alias != "" {
+		alias += "."
+	}
+	return `(CASE WHEN ` + alias + `manager_id <> '' THEN ` + alias + `manager_id ELSE ` + alias + `host_manager_id END)`
+}
+
+// under is a subquery of the ids of everyone below the person whose id is
+// the placeholder managerParam: their reports, their reports' reports, and
+// so on down. UNION stops at anyone already reached, so a loop in the host's
+// directory can't make it run forever.
+func under(managerParam string) string {
+	return `(WITH RECURSIVE tree(id) AS (
+			SELECT id FROM people WHERE workspace_id = $W AND ` + managerOf("") + ` = ` + managerParam + `
+			UNION
+			SELECT p.id FROM people p JOIN tree t ON ` + managerOf("p") + ` = t.id WHERE p.workspace_id = $W
+		) SELECT id FROM tree)`
+}
+
+// canView reports whether actor may see p's time: their own, anyone's below
+// them, however far down, or anyone's for an admin.
+func canView(ctx context.Context, q querier, actor Actor, p Person) (bool, error) {
+	if actor.Admin || actor.ID == p.ID {
+		return true, nil
+	}
+	// Up p's chain of managers, looking for the actor. A loop in the host's
+	// directory ends the walk, as does a manager who never signed in.
+	seen := map[string]bool{p.ID: true}
+	for next := p.ManagerID; next != "" && !seen[next]; {
+		if next == actor.ID {
+			return true, nil
+		}
+		seen[next] = true
+		err := q.QueryRow(ctx, `SELECT `+managerOf("")+` FROM people WHERE id = $1 AND workspace_id = $W`, next).Scan(&next)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, fmt.Errorf("read manager: %w", err)
+		}
+	}
+	return false, nil
 }
 
 // viewable returns the person, refusing an actor who may not see their time.
@@ -305,7 +345,11 @@ func (s *Service) viewable(ctx context.Context, q querier, actor Actor, personID
 	if err != nil {
 		return p, err
 	}
-	if !canView(actor, p) {
+	ok, err := canView(ctx, q, actor, p)
+	if err != nil {
+		return p, err
+	}
+	if !ok {
 		return p, notFound("person")
 	}
 	return p, nil
@@ -331,11 +375,11 @@ func (s *Service) decidable(ctx context.Context, q querier, actor Actor, personI
 }
 
 // People lists the people whose time actor may see: everyone for an admin,
-// otherwise the actor and their reports.
+// otherwise the actor and everyone below them.
 func (s *Service) People(ctx context.Context, actor Actor) ([]Person, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+personColumns+` FROM people
 		WHERE workspace_id = $W
-		AND ($1 OR id = $2 OR (CASE WHEN manager_id <> '' THEN manager_id ELSE host_manager_id END) = $2)
+		AND ($1 OR id = $2 OR id IN `+under("$2")+`)
 		ORDER BY lower(name), id`, actor.Admin, actor.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list people: %w", err)

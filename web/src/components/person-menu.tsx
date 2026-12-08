@@ -36,15 +36,20 @@ export function PersonMenuProvider({ children }: { children: ReactNode }) {
   const t = useTranslations('common.person');
   const navigate = useNavigate();
   const copy = useCopySubmenu();
-  const { person: me, admin } = useSession();
+  const { person: me, admin, manager } = useSession();
   const openMenu = useOpenMenu();
   const [editing, setEditing] = useState<Person | null>(null);
-  const people = usePeople(admin);
+  // An admin's list is everyone, a manager's everyone below them: who the server shows them.
+  const people = usePeople(admin || manager);
 
   const items = useCallback<PersonMenu['items']>(
     (person, { day, actions = [] } = {}) => {
-      // As the server decides: your own time, your reports', or anyone's for an admin.
-      const viewable = admin || person.id === me.id || (person.managerId !== '' && person.managerId === me.id);
+      // As the server decides: your own time, anyone's below you, or anyone's for an admin.
+      const viewable =
+        admin ||
+        person.id === me.id ||
+        (person.managerId !== '' && person.managerId === me.id) ||
+        (people.data ?? []).some((p) => p.id === person.id);
       const search = { person: person.id === me.id ? undefined : person.id, day };
       const lead: MenuEntry[] = [
         ...(viewable
@@ -68,7 +73,7 @@ export function PersonMenuProvider({ children }: { children: ReactNode }) {
       const groups = [lead, middle, [copy({ name: person.name, email: person.email })], trailing];
       return groups.filter((g) => g.length > 0).flatMap((g, i) => (i === 0 ? g : [menuDivider, ...g]));
     },
-    [admin, me.id, navigate, t, copy],
+    [admin, me.id, navigate, t, copy, people.data],
   );
 
   const open = useCallback<OpenMenu>(
