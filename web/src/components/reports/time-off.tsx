@@ -6,7 +6,9 @@ import { Button, buttonClass } from '@/components/button';
 import { Hours } from '@/components/hours';
 import { Empty, ErrorNote, Loading, Panel, Refreshing } from '@/components/page';
 import { PersonIdentity } from '@/components/person-identity';
+import { Switch } from '@/components/settings/switch';
 import { Chip } from '@/components/status';
+import { cn } from '@/lib/cn';
 import { type TimeOffTotals, usePeople, useTimeOffReport, useTimeOffTypes } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { ReportTable, rowLine, td, tdNum, th, thNum } from './shared';
@@ -41,9 +43,20 @@ function byPerson(rows: TimeOffTotals[]): PersonRow[] {
 
 /**
  * Each person's time off over a calendar year, by type: what they took up to
- * today, what's booked after it, and what waits for a decision.
+ * today, what's booked after it, and what waits for a decision. People no
+ * longer active are left out unless asked for, and dimmed when shown.
  */
-export function TimeOffReport({ year, onYear }: { year?: number; onYear: (year: number | undefined) => void }) {
+export function TimeOffReport({
+  year,
+  onYear,
+  former,
+  onFormer,
+}: {
+  year?: number;
+  onYear: (year: number | undefined) => void;
+  former: boolean;
+  onFormer: (on: boolean) => void;
+}) {
   const t = useTranslations('reports.timeOff');
   const { today, admin, manager } = useSession();
   const thisYear = Number(today.slice(0, 4));
@@ -69,7 +82,10 @@ export function TimeOffReport({ year, onYear }: { year?: number; onYear: (year: 
     );
   };
 
-  const rows = report.data ?? [];
+  const all = report.data ?? [];
+  const formerCount = new Set(all.filter((r) => !r.active).map((r) => r.personId)).size;
+  // Their types' columns go with them.
+  const rows = former ? all : all.filter((r) => r.active);
   const used = new Set(rows.map((r) => r.typeId));
   // The workspace's order of types, then any it no longer lists.
   const columns = [
@@ -105,8 +121,15 @@ export function TimeOffReport({ year, onYear }: { year?: number; onYear: (year: 
               </Button>
             )}
           </div>
+          {formerCount > 0 && (
+            // biome-ignore lint/a11y/noLabelWithoutControl: the switch is the control, and names itself
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <Switch value={former} onChange={onFormer} label={t('showFormer')} />
+              {t('formerCount', { count: formerCount })}
+            </label>
+          )}
           <a
-            href={apiUrl('/reports/time-off.csv', { from, to })}
+            href={apiUrl('/reports/time-off.csv', { from, to, former: former ? undefined : 'false' })}
             download
             className={buttonClass('outline', 'md', 'ml-auto')}
           >
@@ -123,7 +146,7 @@ export function TimeOffReport({ year, onYear }: { year?: number; onYear: (year: 
         <Loading />
       ) : list.length === 0 ? (
         <Panel flush>
-          <Empty>{t('empty', { year: shown })}</Empty>
+          <Empty>{formerCount > 0 ? t('emptyActive', { year: shown }) : t('empty', { year: shown })}</Empty>
         </Panel>
       ) : (
         <Refreshing stale={report.isPlaceholderData}>
@@ -153,7 +176,8 @@ export function TimeOffReport({ year, onYear }: { year?: number; onYear: (year: 
               <tbody>
                 {list.map((p) => (
                   // Centered: the name's profile button is taller than a line of text.
-                  <tr key={p.id} className={`${rowLine} [&>*]:align-middle`}>
+                  // Someone no longer here is dimmed, so the eye lands on who is.
+                  <tr key={p.id} className={cn(rowLine, '[&>*]:align-middle', !p.active && 'opacity-60')}>
                     <th scope="row" className={`${td} min-w-44 text-left font-normal`}>
                       <span className="flex flex-wrap items-center gap-2">
                         {who(p.id, p.name)}

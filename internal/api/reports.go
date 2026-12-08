@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -231,17 +232,30 @@ func registerReports(a huma.API, d Deps) {
 	type timeOffBody struct {
 		Rows []clock.TimeOffTotals `json:"rows"`
 	}
+	type timeOffQuery struct {
+		From   string `query:"from" format:"date" required:"true"`
+		To     string `query:"to" format:"date" required:"true"`
+		Former bool   `query:"former" default:"true" doc:"Include people who are no longer active. Absent includes them."`
+	}
+	// Former employees are left out on request.
+	timeOffReport := func(ctx context.Context, in *timeOffQuery) ([]clock.TimeOffTotals, clock.Date, clock.Date, error) {
+		actor, err := d.actor(ctx)
+		if err != nil {
+			return nil, clock.Date{}, clock.Date{}, err
+		}
+		from, to, err := rangeQuery{From: in.From, To: in.To}.dates()
+		if err != nil {
+			return nil, from, to, err
+		}
+		rows, err := d.clock(ctx).TimeOffReport(ctx, actor, from, to)
+		if err != nil || in.Former {
+			return rows, from, to, err
+		}
+		return slices.DeleteFunc(rows, func(r clock.TimeOffTotals) bool { return !r.Active }), from, to, nil
+	}
 	huma.Register(a, op(http.MethodGet, "/reports/time-off", "time-off-report", "Time off by person and type over a range of days", "Reports"),
-		func(ctx context.Context, in *rangeQuery) (*struct{ Body timeOffBody }, error) {
-			actor, err := d.actor(ctx)
-			if err != nil {
-				return nil, err
-			}
-			from, to, err := in.dates()
-			if err != nil {
-				return nil, err
-			}
-			rows, err := d.clock(ctx).TimeOffReport(ctx, actor, from, to)
+		func(ctx context.Context, in *timeOffQuery) (*struct{ Body timeOffBody }, error) {
+			rows, _, _, err := timeOffReport(ctx, in)
 			if err != nil {
 				return nil, err
 			}
@@ -250,16 +264,8 @@ func registerReports(a huma.API, d Deps) {
 
 	// A row per person and a column per type, as a spreadsheet reads it.
 	huma.Register(a, op(http.MethodGet, "/reports/time-off.csv", "time-off-export", "Time off by person and type, as a file", "Reports"),
-		func(ctx context.Context, in *rangeQuery) (*csvResponse, error) {
-			actor, err := d.actor(ctx)
-			if err != nil {
-				return nil, err
-			}
-			from, to, err := in.dates()
-			if err != nil {
-				return nil, err
-			}
-			report, err := d.clock(ctx).TimeOffReport(ctx, actor, from, to)
+		func(ctx context.Context, in *timeOffQuery) (*csvResponse, error) {
+			report, from, to, err := timeOffReport(ctx, in)
 			if err != nil {
 				return nil, err
 			}
