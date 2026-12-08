@@ -72,9 +72,9 @@ func TestExpectedHours(t *testing.T) {
 		t.Fatalf("ada is short %v, want 68 - 16 worked - 12 off - 8 pending = 32", sum.ShortHours)
 	}
 
-	// From a start date, and someone's own hours.
-	start := day(t, "2026-10-07")
-	update("bob", PersonUpdate{StartDate: &start})
+	// From when they started, and someone's own hours.
+	since := []EmploymentPeriod{stint(t, "2026-10-07", "")}
+	update("bob", PersonUpdate{Employment: since})
 	if sum := summary("bob"); sum.ExpectedHours != 20 || sum.ShortHours != 20 {
 		t.Fatalf("bob from Oct 7 expects %v, short %v; want 8 + 8 + 4", sum.ExpectedHours, sum.ShortHours)
 	}
@@ -114,12 +114,12 @@ func TestExpectedHours(t *testing.T) {
 		t.Fatalf("boss expects none: %+v", got["boss"])
 	}
 	// With nothing in the period at all, "no time" says it already.
-	update("bob", PersonUpdate{StartDate: &start, HolidayPay: &no})
+	update("bob", PersonUpdate{Employment: since, HolidayPay: &no})
 	if b := exceptions()["bob"]; len(b) != 1 || b[0].Kind != ExceptionNoTime {
 		t.Fatalf("bob with nothing recorded = %+v", b)
 	}
 	// Someone who tracks time for reports only is still expected to account for it.
-	update("bob", PersonUpdate{StartDate: &start, HolidayPay: &no, SubmitsTimesheets: &no})
+	update("bob", PersonUpdate{Employment: since, HolidayPay: &no, SubmitsTimesheets: &no})
 	if b := exceptions()["bob"]; len(b) != 1 || b[0].Kind != ExceptionShortHours || b[0].Hours != 20 {
 		t.Fatalf("reports-only bob's exceptions = %+v", b)
 	}

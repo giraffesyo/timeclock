@@ -24,7 +24,8 @@ for (const mobile of [false, true]) {
     const dialog = page.getByRole('dialog', { name: 'Add a former employee' });
     await dialog.getByLabel('Name').fill(name);
     await dialog.getByLabel('Email').fill(email.toUpperCase());
-    await dialog.getByLabel('Start date').fill('2019-04-01');
+    await dialog.getByLabel('Started, period 1').fill('2019-04-01');
+    await dialog.getByLabel('Last day, period 1').fill('2023-08-31');
     await expect(dialog).toContainText('out of payroll, Team and exceptions');
     const path = testInfo.outputPath(`Add a former employee ${device}.png`);
     await page.screenshot({ path });
@@ -35,7 +36,8 @@ for (const mobile of [false, true]) {
 
     // Inactive from the start, keyed by their email.
     const added = (await api.get('/people')).people.find((p: { id: string }) => p.id === email);
-    expect(added).toMatchObject({ name, email, active: false, startDate: '2019-04-01' });
+    expect(added).toMatchObject({ name, email, active: false });
+    expect(added.employment).toEqual([{ started: '2019-04-01', lastDay: '2023-08-31' }]);
     await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
     if (!mobile) await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Inactive');
 
@@ -64,6 +66,7 @@ for (const mobile of [false, true]) {
     await expect(edit).toHaveCount(0);
     await expect(page.getByRole('row').filter({ hasText: fullName })).toBeVisible();
     const renamed = (await api.get('/people')).people.find((p: { id: string }) => p.id === email);
-    expect(renamed).toMatchObject({ name: fullName, nameSetHere: true, active: false, startDate: '2019-04-01' });
+    expect(renamed).toMatchObject({ name: fullName, nameSetHere: true, active: false });
+    expect(renamed.employment).toEqual([{ started: '2019-04-01', lastDay: '2023-08-31' }]);
   });
 }

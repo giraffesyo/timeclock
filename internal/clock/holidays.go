@@ -31,9 +31,12 @@ type HolidayDayInput struct {
 }
 
 // holidayEligible is whether a person (aliased p) is paid for a holiday on
-// the day $1: active, started by then, and with their own choice or else the
-// workspace's.
-const holidayEligible = `p.active AND (p.start_date IS NULL OR p.start_date <= $1)
+// the day $1: employed then, as Person.Employed says, and with their own
+// choice or else the workspace's.
+const holidayEligible = `CASE WHEN EXISTS (SELECT 1 FROM employment e WHERE e.workspace_id = p.workspace_id AND e.person_id = p.id)
+		THEN EXISTS (SELECT 1 FROM employment e WHERE e.workspace_id = p.workspace_id AND e.person_id = p.id
+			AND e.started <= $1 AND (e.last_day >= $1 OR (e.last_day IS NULL AND p.active)))
+		ELSE p.active END
 	AND coalesce(p.holiday_pay, (SELECT holiday_pay FROM settings WHERE settings.workspace_id = p.workspace_id))`
 
 // Holidays lists the company's holidays by their first day.

@@ -2,6 +2,7 @@ import { CheckIcon } from '@parallelworks/ui/icons';
 import { useTranslations } from 'use-intl';
 import { TOOLTIP_ID } from '@/components/tooltip';
 import { cn } from '@/lib/cn';
+import { employedOn } from '@/lib/employment';
 import { type TimeOff, useHolidays, usePeople, useTimeOff, useTimeOffTypes } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Day } from '@/lib/time';
@@ -31,8 +32,8 @@ export interface DaysOff {
 const counts = (d: DayOff) => d.paid && (d.kind === 'holiday' || d.item.status === 'approved');
 
 /**
- * Whether a person is paid for holidays and for time off, and their first day,
- * before which holidays don't pay them; without an id, the caller.
+ * Whether a person is paid for holidays and for time off, and whether they
+ * were employed on a day, as holidays pay only then; without an id, the caller.
  */
 function usePay(personId?: string) {
   const me = useSession();
@@ -42,7 +43,7 @@ function usePay(personId?: string) {
   return {
     holiday: person?.holidayPay ?? true,
     timeOff: person?.timeOffPay ?? true,
-    start: person?.startDate ?? null,
+    employed: (day: Day) => (person ? employedOn(person, day) : true),
   };
 }
 
@@ -69,7 +70,7 @@ export function useDaysOff(days: Day[], personId?: string): DaysOff {
   };
   for (const h of holidays.data ?? []) {
     for (const d of h.days ?? []) {
-      const paid = pay.holiday && (!pay.start || d.day >= pay.start);
+      const paid = pay.holiday && pay.employed(d.day);
       add(d.day, { kind: 'holiday', key: `holiday-${h.id}-${d.day}`, name: h.name, hours: d.hours, paid });
     }
   }

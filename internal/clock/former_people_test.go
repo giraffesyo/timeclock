@@ -11,8 +11,8 @@ import (
 func TestAddFormerPerson(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
-	start := day(t, "2022-03-01")
-	in := FormerPersonInput{Name: " Cleo Former ", Email: " Cleo@Example.com ", StartDate: &start}
+	in := FormerPersonInput{Name: " Cleo Former ", Email: " Cleo@Example.com ",
+		Employment: []EmploymentPeriod{stint(t, "2022-03-01", "2024-05-31")}}
 
 	_, err := f.AddFormerPerson(ctx, f.boss, in)
 	wantProblem(t, err, "forbidden")
@@ -24,9 +24,12 @@ func TestAddFormerPerson(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cleo.ID != "cleo@example.com" || cleo.Email != "cleo@example.com" || cleo.Name != "Cleo Former" || cleo.Active ||
-		cleo.StartDate == nil || cleo.StartDate.String() != "2022-03-01" {
+		stints(cleo) != "2022-03-01..2024-05-31" {
 		t.Fatalf("cleo = %+v", cleo)
 	}
+	_, err = f.AddFormerPerson(ctx, f.admin, FormerPersonInput{Name: "Backwards", Email: "back@example.com",
+		Employment: []EmploymentPeriod{stint(t, "2022-03-01", "2021-03-01")}})
+	wantProblem(t, err, "validation")
 	// Not twice, and not with someone's email.
 	_, err = f.AddFormerPerson(ctx, f.admin, in)
 	wantProblem(t, err, ErrPersonExists.Code)

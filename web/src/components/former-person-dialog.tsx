@@ -1,6 +1,7 @@
 import { ConfirmModal } from '@parallelworks/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { draftsValid, EmploymentFields, fromDrafts, toDrafts } from '@/components/employment-fields';
 import { controlClass, Field } from '@/components/field';
 import { ErrorNote } from '@/components/page';
 import { type Person, useAddFormerPerson } from '@/lib/queries';
@@ -24,7 +25,7 @@ export function FormerPersonDialog({
   const add = useAddFormerPerson();
   const [name, setName] = useState(initial?.name ?? '');
   const [email, setEmail] = useState(initial?.email ?? '');
-  const [startDate, setStartDate] = useState('');
+  const [employment, setEmployment] = useState(() => toDrafts([]));
 
   return (
     <ConfirmModal
@@ -33,14 +34,14 @@ export function FormerPersonDialog({
       title={t('title')}
       description={t('description')}
       confirmLabel={tc('save')}
-      confirmDisabled={!name.trim() || !email.trim()}
+      confirmDisabled={!name.trim() || !email.trim() || !draftsValid(employment)}
       closeOnConfirm={false}
       onConfirm={async () => {
         try {
           const person = await add.mutateAsync({
             name: name.trim(),
             email: email.trim(),
-            startDate: startDate || null,
+            employment: fromDrafts(employment),
           });
           onAdded?.(person);
           onClose();
@@ -75,14 +76,14 @@ export function FormerPersonDialog({
             }}
           />
         </Field>
-        <Field label={t('startDate')}>
-          <input
-            type="date"
-            className={controlClass}
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-        </Field>
+        <EmploymentFields
+          value={employment}
+          onChange={(next) => {
+            setEmployment(next);
+            add.reset();
+          }}
+          hint={t('employmentHint')}
+        />
       </div>
       {add.isError && <ErrorNote className="mt-3" context={t('failed')} error={add.error} />}
     </ConfirmModal>
