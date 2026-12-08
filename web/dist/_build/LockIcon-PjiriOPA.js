@@ -1,0 +1,1 @@
+import{C as e}from"./field-DZ_k-0K7.js";var t=e(`M3.5 7.25h9a1 1 0 0 1 1 1v4.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-4.5a1 1 0 0 1 1-1ZM5 7.25V5a3 3 0 0 1 6 0v2.25`);export{t};
