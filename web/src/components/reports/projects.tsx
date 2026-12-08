@@ -9,10 +9,11 @@ import { Hours } from '@/components/hours';
 import { Empty, ErrorNote, Loading, Panel } from '@/components/page';
 import { PersonIdentity } from '@/components/person-identity';
 import { Segmented } from '@/components/segmented';
+import { cn } from '@/lib/cn';
 import { type ProjectHours, usePeople, useProjectReport } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { addDays, type Day, daysBetween } from '@/lib/time';
-import { ReportTable, rowLine, td, tdNum, th, thNum } from './shared';
+import { FormerChip, FormerSwitch, formerRow, ReportTable, rowLine, td, tdNum, th, thNum } from './shared';
 
 interface ProjectGroup {
   id: string;
@@ -57,6 +58,7 @@ function group(rows: ProjectHours[]): CustomerGroup[] {
 interface PersonGroup {
   id: string;
   name: string;
+  active: boolean;
   hours: number;
   projects: ProjectHours[];
 }
@@ -67,7 +69,7 @@ function groupByPerson(rows: ProjectHours[]): PersonGroup[] {
   for (const r of rows) {
     let p = people.get(r.personId);
     if (!p) {
-      p = { id: r.personId, name: r.personName, hours: 0, projects: [] };
+      p = { id: r.personId, name: r.personName, active: r.active, hours: 0, projects: [] };
       people.set(r.personId, p);
     }
     p.projects.push(r);
@@ -79,19 +81,27 @@ function groupByPerson(rows: ProjectHours[]): PersonGroup[] {
 
 const monthStart = (day: Day): Day => `${day.slice(0, 7)}-01`;
 
-/** Hours by customer, project and person over a range of days, or by person and then project. */
+/**
+ * Hours by customer, project and person over a range of days, or by person
+ * and then project. People no longer active are left out unless asked for,
+ * and dimmed when shown.
+ */
 export function ProjectsReport({
   from,
   to,
   byPerson,
   onRange,
   onByPerson,
+  former,
+  onFormer,
 }: {
   from: Day;
   to: Day;
   byPerson: boolean;
   onRange: (from: Day, to: Day) => void;
   onByPerson: (on: boolean) => void;
+  former: boolean;
+  onFormer: (on: boolean) => void;
 }) {
   const t = useTranslations('reports.projects');
   const tc = useTranslations('common');
@@ -122,7 +132,10 @@ export function ProjectsReport({
     { label: t('quick.lastMonth'), from: monthStart(lastMonthEnd), to: lastMonthEnd },
   ];
 
-  const rows = report.data ?? [];
+  const all = report.data ?? [];
+  const formerCount = new Set(all.filter((r) => !r.active).map((r) => r.personId)).size;
+  // Their hours go with them, from every total.
+  const rows = former ? all : all.filter((r) => r.active);
   const groups = group(rows);
   const total = rows.reduce((n, r) => n + r.hours, 0);
   const billable = rows.reduce((n, r) => n + (r.billable ? r.hours : 0), 0);
@@ -161,8 +174,9 @@ export function ProjectsReport({
               </Button>
             ))}
           </div>
+          <FormerSwitch count={formerCount} value={former} onChange={onFormer} />
           <a
-            href={apiUrl('/reports/projects.csv', { from, to })}
+            href={apiUrl('/reports/projects.csv', { from, to, former: former ? undefined : 'false' })}
             download
             className={buttonClass('outline', 'md', 'ml-auto')}
           >
@@ -181,7 +195,7 @@ export function ProjectsReport({
         <Loading />
       ) : rows.length === 0 ? (
         <Panel flush>
-          <Empty>{t('empty')}</Empty>
+          <Empty>{formerCount > 0 ? t('emptyActive') : t('empty')}</Empty>
         </Panel>
       ) : (
         <Panel flush>
@@ -219,16 +233,19 @@ export function ProjectsReport({
               ? groupByPerson(rows).map((p) => (
                   <tbody key={p.id}>
                     {/* Centered: the name's profile button is taller than a line of text. */}
-                    <tr className="border-t border-border bg-muted/50 [&>*]:align-middle">
+                    <tr className={cn('border-t border-border bg-muted/50 [&>*]:align-middle', !p.active && formerRow)}>
                       <th scope="rowgroup" colSpan={2} className={`${td} text-left font-semibold`}>
-                        {who(p.id, p.name)}
+                        <span className="flex flex-wrap items-center gap-2">
+                          {who(p.id, p.name)}
+                          {!p.active && <FormerChip />}
+                        </span>
                       </th>
                       <td className={tdNum}>
                         <Hours value={p.hours} strong />
                       </td>
                     </tr>
                     {p.projects.map((r) => (
-                      <tr key={r.projectId} className={rowLine}>
+                      <tr key={r.projectId} className={cn(rowLine, !p.active && formerRow)}>
                         <th scope="row" className={`${td} pl-8 text-left font-normal`}>
                           {r.projectId === '' ? (
                             tc('project.none')
@@ -283,9 +300,12 @@ export function ProjectsReport({
                           </tr>
                         )}
                         {p.people.map((r) => (
-                          <tr key={r.personId} className={`${rowLine} [&>*]:align-middle`}>
+                          <tr key={r.personId} className={cn(rowLine, '[&>*]:align-middle', !r.active && formerRow)}>
                             <td className={`${td} ${c.noProject ? 'pl-8' : 'pl-12'}`}>
-                              {who(r.personId, r.personName)}
+                              <span className="flex flex-wrap items-center gap-2">
+                                {who(r.personId, r.personName)}
+                                {!r.active && <FormerChip />}
+                              </span>
                             </td>
                             <td className={`${td} whitespace-nowrap text-muted-foreground`}>
                               {c.noProject ? t('notBillable') : null}

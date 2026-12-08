@@ -390,6 +390,14 @@ func registerCatalog(a huma.API, d Deps) {
 
 // --- Entries and the clock ---
 
+// formerQuery is a report's range of days, and whether it includes people
+// who are no longer active.
+type formerQuery struct {
+	From   string `query:"from" format:"date" required:"true"`
+	To     string `query:"to" format:"date" required:"true"`
+	Former bool   `query:"former" default:"true" doc:"Include people who are no longer active. Absent includes them."`
+}
+
 type rangeQuery struct {
 	Person string `query:"person" doc:"Whose. Defaults to the caller."`
 	From   string `query:"from" format:"date" required:"true"`

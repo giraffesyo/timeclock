@@ -920,6 +920,17 @@ func TestProjectReport(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].PersonID != "bob" {
 		t.Errorf("bob's report = %+v, %v", rows, err)
 	}
+	// Someone who has left still shows for the time they recorded, marked as no longer active.
+	if !rows[0].Active {
+		t.Errorf("bob is active: %+v", rows[0])
+	}
+	if _, err := f.UpdatePerson(ctx, f.admin, "bob", PersonUpdate{Active: false, ManagerID: "boss"}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = f.ProjectReport(ctx, f.admin, day(t, "2026-10-01"), day(t, "2026-10-01"))
+	if err != nil || len(rows) != 2 || !rows[0].Active || rows[1].PersonID != "bob" || rows[1].Active {
+		t.Errorf("after bob left, Oct 1 report = %+v, %v", rows, err)
+	}
 }
 
 func TestManagersAndTheAuditLog(t *testing.T) {

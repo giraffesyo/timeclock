@@ -38,8 +38,27 @@ for (const mobile of [false, true]) {
     const added = (await api.get('/people')).people.find((p: { id: string }) => p.id === email);
     expect(added).toMatchObject({ name, email, active: false });
     expect(added.employment).toEqual([{ started: '2019-04-01', lastDay: '2023-08-31' }]);
-    await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
-    if (!mobile) await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Inactive');
+
+    // Hidden from People until the filter shows former employees; then dimmed.
+    const row = page.getByRole('row').filter({ hasText: name });
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole('row').filter({ hasText: 'admin' }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Filter' }).click();
+    await page
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /^Former employees/ })
+      .click();
+    await page
+      .getByRole('menu')
+      .getByRole('menuitemcheckbox', { name: /^Show former employees \(\d+\)$/ })
+      .click();
+    // A checkbox row leaves its menu open, and Escape closes a submenu first.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(row).toBeVisible();
+    await expect(row).toHaveClass(/opacity-60/);
+    if (!mobile) await expect(row).toContainText('Inactive');
 
     // Not twice.
     await page.getByRole('button', { name: 'Add former employee' }).click();
@@ -53,6 +72,17 @@ for (const mobile of [false, true]) {
     // An admin renames them, such as to their full name. A fresh page, so the toast is gone.
     const fullName = `Rowan Ashby ${suffix}`;
     await page.reload();
+    // The filter stays on. The People panel alone, as it shows them.
+    await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
+    const peoplePath = testInfo.outputPath(`People with former employees shown ${device}.png`);
+    await page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Everyone' }) })
+      .screenshot({ path: peoplePath, animations: 'disabled' });
+    await testInfo.attach(`People with former employees shown ${device}`, {
+      path: peoplePath,
+      contentType: 'image/png',
+    });
     await choose(page, page.getByRole('row').filter({ hasText: name }), 'Edit settings…');
     const edit = page.getByRole('dialog', { name: `Edit ${name}` });
     await expect(edit.getByLabel('Name')).toHaveValue(name);

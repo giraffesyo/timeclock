@@ -1936,6 +1936,10 @@
       "ProjectHours": {
         "additionalProperties": false,
         "properties": {
+          "active": {
+            "description": "Someone no longer active still shows for the time they recorded.",
+            "type": "boolean"
+          },
           "billable": {
             "type": "boolean"
           },
@@ -1971,6 +1975,7 @@
           "billable",
           "personId",
           "personName",
+          "active",
           "hours"
         ],
         "type": "object"
@@ -5649,16 +5654,6 @@
         "operationId": "project-report",
         "parameters": [
           {
-            "description": "Whose. Defaults to the caller.",
-            "explode": false,
-            "in": "query",
-            "name": "person",
-            "schema": {
-              "description": "Whose. Defaults to the caller.",
-              "type": "string"
-            }
-          },
-          {
             "explode": false,
             "in": "query",
             "name": "from",
@@ -5676,6 +5671,17 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "description": "Include people who are no longer active. Absent includes them.",
+            "explode": false,
+            "in": "query",
+            "name": "former",
+            "schema": {
+              "default": true,
+              "description": "Include people who are no longer active. Absent includes them.",
+              "type": "boolean"
             }
           }
         ],
@@ -5712,16 +5718,6 @@
         "operationId": "project-export",
         "parameters": [
           {
-            "description": "Whose. Defaults to the caller.",
-            "explode": false,
-            "in": "query",
-            "name": "person",
-            "schema": {
-              "description": "Whose. Defaults to the caller.",
-              "type": "string"
-            }
-          },
-          {
             "explode": false,
             "in": "query",
             "name": "from",
@@ -5739,6 +5735,17 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "description": "Include people who are no longer active. Absent includes them.",
+            "explode": false,
+            "in": "query",
+            "name": "former",
+            "schema": {
+              "default": true,
+              "description": "Include people who are no longer active. Absent includes them.",
+              "type": "boolean"
             }
           }
         ],

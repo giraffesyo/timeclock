@@ -414,7 +414,10 @@
       "email": "Email",
       "emailHint": "Their work email. Their time in Toggl is matched by it.",
       "employmentHint": "When they worked here, if you know. Company holidays pay them inside these periods, so give each a last day.",
-      "failed": "Couldn't add them."
+      "failed": "Couldn't add them.",
+      "filter": "Former employees",
+      "show": "Show former employees ({count})",
+      "onlyFormer": "Everyone here is a former employee. Show them from the filter menu."
     },
     "nameHint": "As the directory has it. A name changed here stays, whatever the directory says later.",
     "nameSetHereHint": "Set here, so the directory doesn't change it. Clear it to follow the directory again from their next sign-in."
