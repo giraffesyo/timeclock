@@ -55,6 +55,42 @@ func csvFile(name string, rows [][]string) (*csvResponse, error) {
 
 func hours(h float64) string { return strconv.FormatFloat(h, 'f', 2, 64) }
 
+// timeOffCSV lays the time off report out a row per person: the hours taken
+// of each type that has any, in the workspace's order of types, then what's
+// booked after today and what's pending, of every type.
+func timeOffCSV(report []clock.TimeOffTotals, types []clock.TimeOffType) [][]string {
+	used := map[uuid.UUID]bool{}
+	for _, r := range report {
+		used[r.TypeID] = true
+	}
+	header := []string{"person"}
+	var columns []uuid.UUID
+	for _, t := range types {
+		if used[t.ID] {
+			columns = append(columns, t.ID)
+			header = append(header, t.Name)
+		}
+	}
+	header = append(header, "booked ahead", "pending")
+	out := [][]string{header}
+	for i := 0; i < len(report); {
+		person := report[i].PersonID
+		taken := map[uuid.UUID]float64{}
+		var booked, pending float64
+		row := []string{report[i].PersonName}
+		for ; i < len(report) && report[i].PersonID == person; i++ {
+			taken[report[i].TypeID] += report[i].Taken
+			booked += report[i].Booked
+			pending += report[i].Pending
+		}
+		for _, id := range columns {
+			row = append(row, hours(taken[id]))
+		}
+		out = append(out, append(row, hours(booked), hours(pending)))
+	}
+	return out
+}
+
 // splitName gives a person's name as payroll files want it: everything
 // before the last word, and the last word.
 func splitName(name string) (first, last string) {
@@ -190,6 +226,48 @@ func registerReports(a huma.API, d Deps) {
 				rows = append(rows, []string{r.CustomerName, r.ProjectName, r.ProjectCode, strconv.FormatBool(r.Billable), r.PersonName, hours(r.Hours)})
 			}
 			return csvFile(fmt.Sprintf("projects-%s-to-%s.csv", from, to), rows)
+		})
+
+	type timeOffBody struct {
+		Rows []clock.TimeOffTotals `json:"rows"`
+	}
+	huma.Register(a, op(http.MethodGet, "/reports/time-off", "time-off-report", "Time off by person and type over a range of days", "Reports"),
+		func(ctx context.Context, in *rangeQuery) (*struct{ Body timeOffBody }, error) {
+			actor, err := d.actor(ctx)
+			if err != nil {
+				return nil, err
+			}
+			from, to, err := in.dates()
+			if err != nil {
+				return nil, err
+			}
+			rows, err := d.clock(ctx).TimeOffReport(ctx, actor, from, to)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body timeOffBody }{timeOffBody{Rows: rows}}, nil
+		})
+
+	// A row per person and a column per type, as a spreadsheet reads it.
+	huma.Register(a, op(http.MethodGet, "/reports/time-off.csv", "time-off-export", "Time off by person and type, as a file", "Reports"),
+		func(ctx context.Context, in *rangeQuery) (*csvResponse, error) {
+			actor, err := d.actor(ctx)
+			if err != nil {
+				return nil, err
+			}
+			from, to, err := in.dates()
+			if err != nil {
+				return nil, err
+			}
+			report, err := d.clock(ctx).TimeOffReport(ctx, actor, from, to)
+			if err != nil {
+				return nil, err
+			}
+			types, err := d.clock(ctx).TimeOffTypes(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return csvFile(fmt.Sprintf("time-off-%s-to-%s.csv", from, to), timeOffCSV(report, types))
 		})
 
 	huma.Register(a, op(http.MethodGet, "/reports/days", "hours-by-day", "Hours by day and project", "Reports"),

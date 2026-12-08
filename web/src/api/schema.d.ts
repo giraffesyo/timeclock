@@ -733,6 +733,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/time-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Time off by person and type over a range of days */
+        get: operations["time-off-report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/time-off.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Time off by person and type, as a file */
+        get: operations["time-off-export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -2012,6 +2046,15 @@ export interface components {
             /** @description Its type's name, as the workspace names it. */
             typeName: string;
         };
+        TimeOffBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TimeOffBody.json
+             */
+            readonly $schema?: string;
+            rows: components["schemas"]["TimeOffTotals"][] | null;
+        };
         TimeOffInput: {
             /**
              * Format: uri
@@ -2052,6 +2095,34 @@ export interface components {
              */
             readonly $schema?: string;
             timeOff: components["schemas"]["TimeOff"][] | null;
+        };
+        TimeOffTotals: {
+            /** @description Someone no longer active still shows for the time off they took. */
+            active: boolean;
+            /**
+             * Format: double
+             * @description Hours approved on days after today.
+             */
+            booked: number;
+            /**
+             * @description How payroll pays the type: vacation is PTO; separate is outside the payroll export.
+             * @enum {string}
+             */
+            kind: "vacation" | "sick" | "separate";
+            /**
+             * Format: double
+             * @description Hours waiting for a decision.
+             */
+            pending: number;
+            personId: string;
+            personName: string;
+            /**
+             * Format: double
+             * @description Hours approved, or recorded where no approval is needed, on days up to today.
+             */
+            taken: number;
+            typeId: string;
+            typeName: string;
         };
         TimeOffType: {
             /**
@@ -4059,6 +4130,76 @@ export interface operations {
         };
     };
     "project-export": {
+        parameters: {
+            query: {
+                /** @description Whose. Defaults to the caller. */
+                person?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "time-off-report": {
+        parameters: {
+            query: {
+                /** @description Whose. Defaults to the caller. */
+                person?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOffBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "time-off-export": {
         parameters: {
             query: {
                 /** @description Whose. Defaults to the caller. */

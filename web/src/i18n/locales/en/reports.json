@@ -5,6 +5,7 @@
     "payroll": "Payroll",
     "exceptions": "Exceptions",
     "projects": "Projects",
+    "timeOff": "Time off",
     "history": "History"
   },
   "openTimesheet": "Open timesheet",
@@ -125,5 +126,24 @@
     "notBillable": "Not billable",
     "noCustomer": "No customer",
     "total": "Total"
+  },
+  "timeOff": {
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "thisYear": "This year",
+    "export": "Export CSV",
+    "scopeAll": "Everyone's time off by type, for anyone who took some in the year shown, former employees too.",
+    "scopeReports": "Your time off and your reports' by type, for anyone who took some in the year shown.",
+    "loadFailed": "Couldn't load the time off report.",
+    "empty": "No time off was recorded in {year}.",
+    "inactive": "Inactive",
+    "columns": {
+      "person": "Person",
+      "total": "Total taken",
+      "booked": "Booked ahead",
+      "pending": "Pending",
+      "totals": "Total"
+    },
+    "hint": "Hours taken by type: approved, or recorded where no approval is needed, up to today. Booked ahead is approved for later in the year, and pending waits for a decision. Rejected time off isn't counted."
   }
 }
