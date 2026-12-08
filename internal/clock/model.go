@@ -102,6 +102,8 @@ type Person struct {
 	ExpectedWeeklyHours float64 `json:"expectedWeeklyHours" doc:"Hours a week they're expected to account for, worked or off. 0 expects none."`
 	// ExpectedWeeklyHoursOverride is their own; nil follows the workspace.
 	ExpectedWeeklyHoursOverride *float64 `json:"expectedWeeklyHoursOverride" nullable:"true" doc:"Set for this person; null follows the workspace's expected hours."`
+	// NameSetHere means an admin set their name in Timeclock.
+	NameSetHere bool `json:"nameSetHere" doc:"An admin set their name in Timeclock, so the host's directory doesn't replace it."`
 }
 
 // Started reports whether d is on or after the person's first day. Someone

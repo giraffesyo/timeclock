@@ -84,30 +84,200 @@ test('a non-admin cannot manage integrations', async ({ me }) => {
   expect(response.status()).toBe(403);
 });
 
-// The browser, API, PostgreSQL, and Hopper worker are real. Only Toggl's
-// external HTTP API is replaced by e2e/toggl.mjs; no real token is read.
-test('full history, two-way edits, disconnect, and reconnect through the real backend', async ({
-  adminPerson,
-  me,
-  request,
-}) => {
-  test.setTimeout(180_000);
-  const { page, api } = await adminPerson();
-  const { SERVICES_URL } = await import('../playwright.config');
-  const seeded = await request.post(`${SERVICES_URL}/toggl-test`, { data: { email: me.email } });
-  const sandbox = await seeded.json();
-  const remote = async () => (await request.get(`${SERVICES_URL}/toggl-test/${sandbox.id}`)).json();
-  const historical = async () => (await me.api.get('/entries?from=2014-01-01&to=2019-12-31')).entries;
-  const connect = async () => {
+// Both connect the one workspace to Toggl, so they take turns.
+test.describe('through the real backend', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  // The browser, API, PostgreSQL, and Hopper worker are real. Only Toggl's
+  // external HTTP API is replaced by e2e/toggl.mjs; no real token is read.
+  test('full history, two-way edits, disconnect, and reconnect through the real backend', async ({
+    adminPerson,
+    me,
+    request,
+  }) => {
+    test.setTimeout(180_000);
+    const { page, api } = await adminPerson();
+    const { SERVICES_URL } = await import('../playwright.config');
+    const seeded = await request.post(`${SERVICES_URL}/toggl-test`, { data: { email: me.email } });
+    const sandbox = await seeded.json();
+    const remote = async () => (await request.get(`${SERVICES_URL}/toggl-test/${sandbox.id}`)).json();
+    const historical = async () => (await me.api.get('/entries?from=2014-01-01&to=2019-12-31')).entries;
+    const connect = async () => {
+      await page.getByLabel('Toggl API token').fill(sandbox.token);
+      await page.getByRole('button', { name: 'Find workspaces and people' }).click();
+      await page.getByRole('combobox', { name: 'Toggl workspace' }).selectOption(String(sandbox.id));
+      await expect(page.getByRole('button', { name: 'Toggl teammate' })).toContainText(me.name);
+      await expect(page.getByRole('combobox', { name: 'Time entry history' })).toHaveValue('all');
+      await page.getByRole('button', { name: 'Connect and start syncing' }).click();
+      await expect(page.getByRole('button', { name: 'Manage connection' })).toBeVisible();
+    };
+    const sweep = async () => {
+      await expect
+        .poll(
+          async () => {
+            const status = await api.get('/integrations/toggl');
+            expect(status.error).toBe('');
+            if (!status.historyComplete) await api.post('/integrations/toggl/sync');
+            return status.historyComplete;
+          },
+          { timeout: 60_000, intervals: [500, 1000] },
+        )
+        .toBe(true);
+    };
+    const disconnect = async () => {
+      await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+      const dialog = confirmation(page);
+      await expect(dialog).toContainText('all person, project and entry mappings');
+      await dialog.getByRole('button', { name: 'Disconnect', exact: true }).click();
+      await expect(page.getByLabel('Toggl API token')).toHaveValue('');
+    };
+
+    await page.goto('/integrations');
+    await connect();
+    await sweep();
+    const imported = await historical();
+    expect(imported).toHaveLength(3);
+    expect(imported.map((e: { note: string }) => e.note)).toEqual([
+      'Historical planning',
+      'Historical delivery',
+      'Later historical work',
+    ]);
+    const { projects } = await me.api.get('/projects?archived=true');
+    expect(projects.some((p: { name: string }) => p.name === `Archived project ${sandbox.id}`)).toBe(true);
+    expect(
+      (await remote()).requests.some((r: { body?: { first_row_number?: number } }) => r.body?.first_row_number === 1),
+    ).toBe(true);
+    await page.reload();
+    await expect(page.getByText('Historical scan complete.', { exact: false })).toBeVisible();
+
+    const original = imported[0];
+    await me.api.put(`/entries/${original.id}`, {
+      startedAt: original.startedAt,
+      endedAt: original.endedAt,
+      projectId: original.projectId,
+      note: 'Edited in Timeclock',
+    });
+    await api.post('/integrations/toggl/sync');
+    await expect
+      .poll(async () => (await remote()).entries.find((e: { id: number }) => e.id === 1)?.description)
+      .toBe('Edited in Timeclock');
+
+    // Cancel is harmless; confirm removes the connection but keeps recorded data.
+    await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await confirmation(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(confirmation(page)).toHaveCount(0);
+    expect((await api.get('/integrations/toggl')).connected).toBe(true);
+    await disconnect();
+    const disconnected = await api.get('/integrations/toggl');
+    expect(disconnected).toMatchObject({
+      connected: false,
+      workspaceId: 0,
+      people: [],
+      issues: [],
+      historyComplete: false,
+      historyThrough: '',
+    });
+    expect((await historical()).map((e: { id: string }) => e.id)).toEqual(imported.map((e: { id: string }) => e.id));
+    const calls = (await remote()).requests.length;
+    await api.post('/integrations/toggl/sync');
+    await page.waitForTimeout(1500); // Allow a worker tick to prove the disconnected job is idle.
+    expect((await remote()).requests).toHaveLength(calls);
+    const withoutToken = await api.try('post', '/integrations/toggl/preview', { token: '', workspaceId: sandbox.id });
+    expect(withoutToken.ok()).toBe(false);
+
+    // Both apps change the same old entry while disconnected. Reconnect must
+    // recover its identity, preserve both versions, and offer a conflict.
+    await me.api.put(`/entries/${original.id}`, {
+      startedAt: original.startedAt,
+      endedAt: original.endedAt,
+      projectId: original.projectId,
+      note: 'Local offline edit',
+    });
+    await request.put(`${SERVICES_URL}/toggl-test/${sandbox.id}/entries/1`, {
+      data: { description: 'Remote offline edit' },
+    });
+    await connect();
+    await sweep();
+    const reconnected = await historical();
+    expect(reconnected.map((e: { id: string }) => e.id)).toEqual(imported.map((e: { id: string }) => e.id));
+    expect((await remote()).entries).toHaveLength(4);
+    await page.reload();
+    await expect(page.getByText('Local offline edit ·', { exact: false })).toBeVisible();
+    await expect(page.getByText('Remote offline edit ·', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Keep Toggl version' }).click();
+    await confirmation(page).getByRole('button', { name: 'Confirm choice' }).click();
+    await api.post('/integrations/toggl/sync');
+    await expect
+      .poll(async () => (await historical()).find((e: { id: string }) => e.id === original.id)?.note)
+      .toBe('Remote offline edit');
+    expect((await api.get('/integrations/toggl')).issues).toEqual([]);
+    await disconnect();
+  });
+
+  test('a former employee added from Toggl has their history imported, and nothing is sent back', async ({
+    adminPerson,
+    me,
+    request,
+  }, testInfo) => {
+    test.setTimeout(180_000);
+    const { page, api } = await adminPerson();
+    const { SERVICES_URL } = await import('../playwright.config');
+    const formerEmail = `former-${Date.now().toString(36)}${process.pid}@e2e.test`;
+    const seeded = await request.post(`${SERVICES_URL}/toggl-test`, {
+      data: { email: me.email, former: { email: formerEmail, name: 'Former Teammate' } },
+    });
+    const sandbox = await seeded.json();
+    const remote = async () => (await request.get(`${SERVICES_URL}/toggl-test/${sandbox.id}`)).json();
+    // Writes to Toggl's time entries; a report is a POST to a path ending the same way.
+    const writes = async () =>
+      (await remote()).requests.filter(
+        (r: { method: string; path: string }) =>
+          r.method !== 'GET' && r.path.includes('/time_entries') && !r.path.startsWith('/reports/'),
+      );
+    const shot = async (name: string) => {
+      const path = testInfo.outputPath(`${name}.png`);
+      await page.screenshot({ path });
+      await testInfo.attach(name, { path, contentType: 'image/png' });
+    };
+    const synced = async () => {
+      const before = (await api.get('/integrations/toggl')).lastSync;
+      await api.post('/integrations/toggl/sync');
+      await expect
+        .poll(async () => (await api.get('/integrations/toggl')).lastSync, { timeout: 60_000 })
+        .not.toBe(before);
+    };
+
+    await page.goto('/integrations');
     await page.getByLabel('Toggl API token').fill(sandbox.token);
     await page.getByRole('button', { name: 'Find workspaces and people' }).click();
     await page.getByRole('combobox', { name: 'Toggl workspace' }).selectOption(String(sandbox.id));
-    await expect(page.getByRole('button', { name: 'Toggl teammate' })).toContainText(me.name);
-    await expect(page.getByRole('combobox', { name: 'Time entry history' })).toHaveValue('all');
+    // Only the former employee's history: the teammate still in Toggl isn't synced.
+    await page.getByRole('button', { name: 'Toggl teammate' }).click();
+    await page.getByRole('option', { name: 'Do not sync this person' }).click();
+    const former = page.getByRole('button', { name: 'Former Teammate', exact: true });
+    await expect(former).toContainText("Don't import");
+    await page.getByRole('button', { name: 'Add as former employee' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add a former employee' });
+    await expect(dialog.getByLabel('Name')).toHaveValue('Former Teammate');
+    await expect(dialog.getByLabel('Email')).toHaveValue(formerEmail);
+    await dialog.getByLabel('Start date').fill('2015-06-01');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(former).toContainText('Former Teammate');
+    await expect(page.getByRole('button', { name: 'Add as former employee' })).toHaveCount(0);
+    const section = page.getByRole('heading', { name: 'Former Toggl users' });
+    await section.scrollIntoViewIfNeeded();
+    await shot('Former Toggl users desktop');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await section.scrollIntoViewIfNeeded();
+    await shot('Former Toggl users mobile');
+    await page.setViewportSize({ width: 1440, height: 1000 });
+
     await page.getByRole('button', { name: 'Connect and start syncing' }).click();
     await expect(page.getByRole('button', { name: 'Manage connection' })).toBeVisible();
-  };
-  const sweep = async () => {
+    expect((await api.get('/integrations/toggl')).people).toEqual([
+      { personId: formerEmail, userId: sandbox.formerUserId, historyOnly: true },
+    ]);
     await expect
       .poll(
         async () => {
@@ -119,95 +289,32 @@ test('full history, two-way edits, disconnect, and reconnect through the real ba
         { timeout: 60_000, intervals: [500, 1000] },
       )
       .toBe(true);
-  };
-  const disconnect = async () => {
+
+    // Their history comes in, though they're no longer active; the teammate's doesn't.
+    const imported = (await api.get(`/entries?person=${formerEmail}&from=2016-01-01&to=2016-12-31`)).entries;
+    expect(imported.map((e: { note: string }) => e.note)).toEqual(['Work before leaving', 'Handover']);
+    expect((await me.api.get('/entries?from=2014-01-01&to=2019-12-31')).entries).toEqual([]);
+    const person = (await api.get('/people')).people.find((p: { id: string }) => p.id === formerEmail);
+    expect(person).toMatchObject({ name: 'Former Teammate', active: false, startDate: '2015-06-01' });
+
+    // Nothing is sent to Toggl for them, even after a change in Timeclock.
+    const [first] = imported;
+    await api.put(`/entries/${first.id}`, {
+      personId: formerEmail,
+      startedAt: first.startedAt,
+      endedAt: first.endedAt,
+      projectId: first.projectId,
+      note: 'Edited in Timeclock',
+    });
+    await synced();
+    expect(await writes()).toEqual([]);
+    expect((await remote()).entries.find((e: { id: number }) => e.id === 901)?.description).toBe('Work before leaving');
+    expect((await api.get('/integrations/toggl')).issues).toEqual([]);
+
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
-    const dialog = confirmation(page);
-    await expect(dialog).toContainText('all person, project and entry mappings');
-    await dialog.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await confirmation(page).getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(page.getByLabel('Toggl API token')).toHaveValue('');
-  };
-
-  await page.goto('/integrations');
-  await connect();
-  await sweep();
-  const imported = await historical();
-  expect(imported).toHaveLength(3);
-  expect(imported.map((e: { note: string }) => e.note)).toEqual([
-    'Historical planning',
-    'Historical delivery',
-    'Later historical work',
-  ]);
-  const { projects } = await me.api.get('/projects?archived=true');
-  expect(projects.some((p: { name: string }) => p.name === `Archived project ${sandbox.id}`)).toBe(true);
-  expect(
-    (await remote()).requests.some((r: { body?: { first_row_number?: number } }) => r.body?.first_row_number === 1),
-  ).toBe(true);
-  await page.reload();
-  await expect(page.getByText('Historical scan complete.', { exact: false })).toBeVisible();
-
-  const original = imported[0];
-  await me.api.put(`/entries/${original.id}`, {
-    startedAt: original.startedAt,
-    endedAt: original.endedAt,
-    projectId: original.projectId,
-    note: 'Edited in Timeclock',
   });
-  await api.post('/integrations/toggl/sync');
-  await expect
-    .poll(async () => (await remote()).entries.find((e: { id: number }) => e.id === 1)?.description)
-    .toBe('Edited in Timeclock');
-
-  // Cancel is harmless; confirm removes the connection but keeps recorded data.
-  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
-  await confirmation(page).getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(confirmation(page)).toHaveCount(0);
-  expect((await api.get('/integrations/toggl')).connected).toBe(true);
-  await disconnect();
-  const disconnected = await api.get('/integrations/toggl');
-  expect(disconnected).toMatchObject({
-    connected: false,
-    workspaceId: 0,
-    people: [],
-    issues: [],
-    historyComplete: false,
-    historyThrough: '',
-  });
-  expect((await historical()).map((e: { id: string }) => e.id)).toEqual(imported.map((e: { id: string }) => e.id));
-  const calls = (await remote()).requests.length;
-  await api.post('/integrations/toggl/sync');
-  await page.waitForTimeout(1500); // Allow a worker tick to prove the disconnected job is idle.
-  expect((await remote()).requests).toHaveLength(calls);
-  const withoutToken = await api.try('post', '/integrations/toggl/preview', { token: '', workspaceId: sandbox.id });
-  expect(withoutToken.ok()).toBe(false);
-
-  // Both apps change the same old entry while disconnected. Reconnect must
-  // recover its identity, preserve both versions, and offer a conflict.
-  await me.api.put(`/entries/${original.id}`, {
-    startedAt: original.startedAt,
-    endedAt: original.endedAt,
-    projectId: original.projectId,
-    note: 'Local offline edit',
-  });
-  await request.put(`${SERVICES_URL}/toggl-test/${sandbox.id}/entries/1`, {
-    data: { description: 'Remote offline edit' },
-  });
-  await connect();
-  await sweep();
-  const reconnected = await historical();
-  expect(reconnected.map((e: { id: string }) => e.id)).toEqual(imported.map((e: { id: string }) => e.id));
-  expect((await remote()).entries).toHaveLength(4);
-  await page.reload();
-  await expect(page.getByText('Local offline edit ·', { exact: false })).toBeVisible();
-  await expect(page.getByText('Remote offline edit ·', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Keep Toggl version' }).click();
-  await confirmation(page).getByRole('button', { name: 'Confirm choice' }).click();
-  await api.post('/integrations/toggl/sync');
-  await expect
-    .poll(async () => (await historical()).find((e: { id: string }) => e.id === original.id)?.note)
-    .toBe('Remote offline edit');
-  expect((await api.get('/integrations/toggl')).issues).toEqual([]);
-  await disconnect();
 });
 
 for (const mobile of [false, true]) {

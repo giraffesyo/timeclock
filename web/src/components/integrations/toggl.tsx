@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { api, type Schemas, unwrap } from '@/api/client';
 import { Button } from '@/components/button';
 import { controlClass, Field } from '@/components/field';
+import { FormerPersonDialog } from '@/components/former-person-dialog';
 import { ErrorNote, Loading, Panel } from '@/components/page';
 import { PersonSelect, personChoices } from '@/components/person-select';
 import { SearchSelect } from '@/components/search-select';
@@ -208,6 +209,8 @@ function Setup({ saved, onSaved }: { saved: Status; onSaved: () => void }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [matches, setMatches] = useState<Record<string, string>>({});
   const [loadedWorkspace, setLoadedWorkspace] = useState(0);
+  // The deactivated Toggl user a former employee is being added for.
+  const [adding, setAdding] = useState<Schemas['User'] | null>(null);
   const [roles, setRoles] = useState<Roles>({
     holidayProject: saved.holidayProject ?? 0,
     vacationProject: saved.vacationProject ?? 0,
@@ -355,6 +358,55 @@ function Setup({ saved, onSaved }: { saved: Status; onSaved: () => void }) {
                   ))}
                 {(preview.users ?? []).length === 0 && <p className="text-sm">{t('noPeople')}</p>}
               </div>
+              {(preview.users ?? []).some((u) => u.inactive) && (
+                <div className="space-y-3">
+                  <h3 className="text-sm font-medium">{t('former.title')}</h3>
+                  <p className="max-w-2xl text-sm text-muted-foreground">{t('former.hint')}</p>
+                  {(preview.users ?? [])
+                    .filter((u) => u.inactive)
+                    .map((u) => {
+                      const matched = matches[String(u.user_id)] ?? '';
+                      return (
+                        <div key={u.user_id} className="flex flex-wrap items-end gap-2">
+                          <Field
+                            className="min-w-0 flex-1 basis-64"
+                            label={u.name || u.email}
+                            hint={u.name ? u.email : undefined}
+                          >
+                            <PersonSelect
+                              label={u.name || u.email}
+                              value={matched}
+                              disabled={(saved.people ?? []).some((p) => p.userId === u.user_id)}
+                              onChange={(id) => setMatches({ ...matches, [String(u.user_id)]: id })}
+                              choices={[
+                                { value: '', label: t('former.skip') },
+                                ...personChoices(people.data ?? []).map((c) => ({
+                                  ...c,
+                                  disabled: Object.entries(matches).some(
+                                    ([id, person]) => Number(id) !== u.user_id && person === c.value,
+                                  ),
+                                })),
+                              ]}
+                            />
+                          </Field>
+                          {!matched && (
+                            // Beside the field, not in its label: a click on the name mustn't press it.
+                            <Button size="sm" className={u.name ? 'mb-5' : undefined} onClick={() => setAdding(u)}>
+                              {t('former.add')}
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+              {adding && (
+                <FormerPersonDialog
+                  initial={{ name: adding.name, email: adding.email }}
+                  onClose={() => setAdding(null)}
+                  onAdded={(p) => setMatches((m) => ({ ...m, [String(adding.user_id)]: p.id }))}
+                />
+              )}
               <div className="space-y-3">
                 <h3 className="text-sm font-medium">{t('roles')}</h3>
                 <p className="max-w-2xl text-sm text-muted-foreground">{t('rolesHint')}</p>

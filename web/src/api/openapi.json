@@ -787,6 +787,44 @@
         ],
         "type": "object"
       },
+      "FormerPersonInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/FormerPersonInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "description": "Their work email. People are matched by it, such as to their time in Toggl.",
+            "maxLength": 254,
+            "minLength": 3,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "startDate": {
+            "description": "Their first day, when known.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
       "GoogleStatusBody": {
         "additionalProperties": false,
         "properties": {
@@ -1564,6 +1602,10 @@
           "name": {
             "type": "string"
           },
+          "nameSetHere": {
+            "description": "An admin set their name in Timeclock, so the host's directory doesn't replace it.",
+            "type": "boolean"
+          },
           "overtimeExempt": {
             "type": "boolean"
           },
@@ -1631,7 +1673,8 @@
           "timeOffPayOverride",
           "startDate",
           "expectedWeeklyHours",
-          "expectedWeeklyHoursOverride"
+          "expectedWeeklyHoursOverride",
+          "nameSetHere"
         ],
         "type": "object"
       },
@@ -1671,6 +1714,14 @@
           "managerId": {
             "description": "Who approves this person's time. Empty defers to the host's directory.",
             "type": "string"
+          },
+          "name": {
+            "description": "Their name, set here: the host's directory no longer replaces it. Empty follows the directory again, from their next sign-in. Absent or null keeps their name as it is.",
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "overtimeExempt": {
             "type": "boolean"
@@ -2851,6 +2902,10 @@
       "TogglMapping": {
         "additionalProperties": false,
         "properties": {
+          "historyOnly": {
+            "description": "The Toggl user is deactivated: their time is imported, and nothing is ever sent to Toggl for them. Set by Timeclock; ignored in a setup.",
+            "type": "boolean"
+          },
           "personId": {
             "type": "string"
           },
@@ -5044,6 +5099,47 @@
           }
         },
         "summary": "The people whose time the caller may see",
+        "tags": [
+          "People"
+        ]
+      }
+    },
+    "/api/v1/people/former": {
+      "post": {
+        "operationId": "add-former-person",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormerPersonInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add someone who has left, to keep the time they recorded",
         "tags": [
           "People"
         ]

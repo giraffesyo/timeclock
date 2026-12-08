@@ -87,6 +87,12 @@
       "time_off_exists": "Timeclock already has time off of this kind on this day. Remove one of them; the Toggl entries sync once the day is clear.",
       "invalid_entry": "These Toggl entries add up to more than 24 hours on one day. Fix them in Toggl."
     },
-    "timeOffSummary": "{kind, select, vacation {PTO} other {Sick}} · {hours} h · {day}"
+    "timeOffSummary": "{kind, select, vacation {PTO} other {Sick}} · {hours} h · {day}",
+    "former": {
+      "title": "Former Toggl users",
+      "hint": "Users deactivated in Toggl, such as former employees. Match one to import the time they recorded; nothing is ever sent to Toggl for them. Add someone who left as a former employee in People first, or from here.",
+      "skip": "Don't import",
+      "add": "Add as former employee"
+    }
   }
 }

@@ -200,6 +200,19 @@ func registerPeople(a huma.API, d Deps) {
 			return &struct{ Body peopleBody }{peopleBody{People: orEmpty(people)}}, nil
 		})
 
+	huma.Register(a, op(http.MethodPost, "/people/former", "add-former-person", "Add someone who has left, to keep the time they recorded", "People"),
+		func(ctx context.Context, in *struct{ Body clock.FormerPersonInput }) (*struct{ Body clock.Person }, error) {
+			actor, err := d.actor(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out, err := d.clock(ctx).AddFormerPerson(ctx, actor, in.Body)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body clock.Person }{out}, nil
+		})
+
 	huma.Register(a, op(http.MethodPut, "/me/timezone", "set-own-timezone", "Set the time zone the caller's days are cut in", "Me"),
 		func(ctx context.Context, in *struct {
 			Body struct {

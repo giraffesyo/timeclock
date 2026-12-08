@@ -58,6 +58,8 @@ func integrationBox(key string) (cipher.AEAD, error) {
 type TogglMapping struct {
 	PersonID string `json:"personId"`
 	UserID   int64  `json:"userId" minimum:"1"`
+	// HistoryOnly is set by Timeclock, for a user deactivated in Toggl.
+	HistoryOnly bool `json:"historyOnly,omitempty" doc:"The Toggl user is deactivated: their time is imported, and nothing is ever sent to Toggl for them. Set by Timeclock; ignored in a setup."`
 }
 type TogglSetup struct {
 	Token       string         `json:"token" maxLength:"256"`
@@ -239,26 +241,33 @@ func (t *Toggl) Preview(ctx context.Context, s *Service, actor Actor, token stri
 		return out, err
 	}
 	// Only unambiguous email matches are suggestions; the admin confirms them.
-	for _, u := range out.Users {
-		if u.Inactive || u.Email == "" {
-			continue
-		}
-		var match string
-		count := 0
-		for _, p := range people {
-			if p.Active && strings.EqualFold(strings.TrimSpace(p.Email), strings.TrimSpace(u.Email)) {
-				match = p.ID
-				count++
+	// Toggl users still active come first, to active people. A deactivated
+	// one's email may since belong to someone else, so it's suggested only to
+	// someone no longer active, such as a former employee added in People.
+	taken := map[string]bool{}
+	for _, inactive := range []bool{false, true} {
+		for _, u := range out.Users {
+			if u.Inactive != inactive || u.Email == "" {
+				continue
 			}
-		}
-		remoteCount := 0
-		for _, v := range out.Users {
-			if !v.Inactive && strings.EqualFold(u.Email, v.Email) {
-				remoteCount++
+			var match string
+			count := 0
+			for _, p := range people {
+				if p.Active != inactive && !taken[p.ID] && strings.EqualFold(strings.TrimSpace(p.Email), strings.TrimSpace(u.Email)) {
+					match = p.ID
+					count++
+				}
 			}
-		}
-		if count == 1 && remoteCount == 1 {
-			out.Suggested = append(out.Suggested, TogglMapping{PersonID: match, UserID: u.ID})
+			remoteCount := 0
+			for _, v := range out.Users {
+				if v.Inactive == inactive && strings.EqualFold(u.Email, v.Email) {
+					remoteCount++
+				}
+			}
+			if count == 1 && remoteCount == 1 {
+				taken[match] = true
+				out.Suggested = append(out.Suggested, TogglMapping{PersonID: match, UserID: u.ID, HistoryOnly: inactive})
+			}
 		}
 	}
 	return out, nil
@@ -334,11 +343,14 @@ func (t *Toggl) Configure(ctx context.Context, s *Service, actor Actor, in Toggl
 		if err != nil {
 			return err
 		}
+		// Users still active in Toggl sync both ways with active people. Ones
+		// deactivated in Toggl only import their history, to anyone, such as
+		// a former employee added in People.
 		users := map[int64]bool{}
+		deactivated := map[int64]bool{}
 		for _, u := range preview.Users {
-			if !u.Inactive {
-				users[u.ID] = true
-			}
+			users[u.ID] = true
+			deactivated[u.ID] = u.Inactive
 		}
 		available := map[int64]bool{}
 		for _, p := range preview.Projects {
@@ -361,7 +373,7 @@ func (t *Toggl) Configure(ctx context.Context, s *Service, actor Actor, in Toggl
 		remote := map[int64]bool{}
 		for _, m := range in.People {
 			if ids[m.PersonID] || remote[m.UserID] || !users[m.UserID] {
-				return invalidField("people", "each person must match one active Toggl user")
+				return invalidField("people", "each person must match one Toggl user")
 			}
 			ids[m.PersonID] = true
 			remote[m.UserID] = true
@@ -369,8 +381,8 @@ func (t *Toggl) Configure(ctx context.Context, s *Service, actor Actor, in Toggl
 			if err != nil {
 				return err
 			}
-			if !p.Active {
-				return invalidField("people", "choose active Timeclock people")
+			if !p.Active && !deactivated[m.UserID] {
+				return invalidField("people", "match someone no longer active only to a user deactivated in Toggl")
 			}
 		}
 		sealed := t.box.Seal(nil, nil, []byte(token), []byte(s.ws.String()))
@@ -419,7 +431,8 @@ func (t *Toggl) Configure(ctx context.Context, s *Service, actor Actor, in Toggl
 				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					return err
 				}
-				_, err = q.Exec(ctx, `INSERT INTO toggl_people(workspace_id,person_id,remote_user) VALUES($W,$1,$2) ON CONFLICT(workspace_id,person_id) DO NOTHING`, m.PersonID, m.UserID)
+				_, err = q.Exec(ctx, `INSERT INTO toggl_people(workspace_id,person_id,remote_user,history_only) VALUES($W,$1,$2,$3)
+    ON CONFLICT(workspace_id,person_id) DO NOTHING`, m.PersonID, m.UserID, deactivated[m.UserID])
 				if isUniqueViolation(err) {
 					return invalidField("people", "that Toggl user is already matched")
 				}
@@ -518,7 +531,7 @@ func (t *Toggl) Status(ctx context.Context, s *Service, actor Actor) (TogglStatu
 	if history != nil {
 		out.HistoryThrough = history.AddDate(0, 0, -1).Format(time.DateOnly)
 	}
-	rows, err := s.pool.Query(ctx, `SELECT person_id,remote_user FROM toggl_people WHERE workspace_id=$W ORDER BY person_id`)
+	rows, err := s.pool.Query(ctx, `SELECT person_id,remote_user,history_only FROM toggl_people WHERE workspace_id=$W ORDER BY person_id`)
 	if err != nil {
 		return out, err
 	}

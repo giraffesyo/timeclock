@@ -53,7 +53,8 @@ func (f *fakeToggl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api/v9/me/workspaces":
 		write([]toggl.Workspace{{ID: 42, OrganizationID: 9, Name: "Trial", Admin: true}})
 	case strings.Contains(r.URL.Path, "/workspace_users"):
-		write([]toggl.User{{ID: 1, Email: "ADA@example.com", Name: "Ada"}, {ID: 2, Email: "bob@example.com", Name: "Bob"}})
+		write([]toggl.User{{ID: 1, Email: "ADA@example.com", Name: "Ada"}, {ID: 2, Email: "bob@example.com", Name: "Bob"},
+			{ID: 3, Email: "cleo@example.com", Name: "Cleo", Inactive: true}})
 	case strings.HasSuffix(r.URL.Path, "/projects"):
 		write(append([]toggl.Project{{ID: 11, WorkspaceID: 42, Name: "Migration", Active: true}}, f.projects...))
 	case strings.HasSuffix(r.URL.Path, "/clients"):

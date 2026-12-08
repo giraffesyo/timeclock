@@ -387,7 +387,20 @@
     "paid": "Paid",
     "notPaid": "Not paid",
     "adminHint": "Runs payroll: settings, people, projects and everyone’s time.",
-    "adminFromServer": "An admin from their invitation or the server’s settings: it can’t be changed in People."
+    "adminFromServer": "An admin from their invitation or the server’s settings: it can’t be changed in People.",
+    "former": {
+      "add": "Add former employee",
+      "added": "{name} added as a former employee.",
+      "title": "Add a former employee",
+      "description": "Someone who has left, to keep the time and time off they recorded. They're inactive: out of payroll, Team and exceptions, and still in reports for what they recorded.",
+      "name": "Name",
+      "email": "Email",
+      "emailHint": "Their work email. Their time in Toggl is matched by it.",
+      "startDate": "Start date",
+      "failed": "Couldn't add them."
+    },
+    "nameHint": "As the directory has it. A name changed here stays, whatever the directory says later.",
+    "nameSetHereHint": "Set here, so the directory doesn't change it. Clear it to follow the directory again from their next sign-in."
   },
   "history": {
     "title": "Changes to payroll data",

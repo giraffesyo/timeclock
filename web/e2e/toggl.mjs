@@ -15,13 +15,17 @@ export async function toggl(req, res, url) {
     return true;
   };
   if (url.pathname === '/toggl-test' && req.method === 'POST') {
-    const { email } = await read(req);
+    const { email, former } = await read(req);
     const id = ++serial;
     const project = id * 10;
-    const entry = (entryID, start, description) => ({
+    // A deactivated user, such as someone who left, when the test asks for one.
+    const formerUser = former
+      ? { user_id: id + 100_000, name: former.name, email: former.email, inactive: true }
+      : null;
+    const entry = (entryID, start, description, user = id) => ({
       id: entryID,
       workspace_id: id,
-      user_id: id,
+      user_id: user,
       project_id: project,
       description,
       start,
@@ -35,15 +39,22 @@ export async function toggl(req, res, url) {
       entry(4, new Date(Date.now() - 86_400_000).toISOString(), 'Recent Toggl work'),
     ];
     entries[2].project_id = project + 1;
+    if (formerUser) {
+      entries.push(
+        entry(901, '2016-03-01T14:00:00Z', 'Work before leaving', formerUser.user_id),
+        entry(902, '2016-03-02T14:00:00Z', 'Handover', formerUser.user_id),
+      );
+    }
     workspaces.set(id, {
       id,
       email,
+      formerUser,
       project,
       entries: new Map(entries.map((e) => [e.id, e])),
       requests: [],
       next: 100,
     });
-    return json(201, { id, token: `e2e-toggl-${id}` });
+    return json(201, { id, token: `e2e-toggl-${id}`, formerUserId: formerUser?.user_id });
   }
   const control = url.pathname.match(/^\/toggl-test\/(\d+)(?:\/entries\/(\d+))?$/);
   if (control) {
@@ -64,7 +75,10 @@ export async function toggl(req, res, url) {
   if (path === '/api/v9/me/workspaces')
     return json(200, [{ id: w.id, organization_id: w.id, name: 'Toggl sandbox', admin: true }]);
   if (path.endsWith('/workspace_users'))
-    return json(200, [{ user_id: w.id, name: 'Toggl teammate', email: w.email, inactive: false }]);
+    return json(200, [
+      { user_id: w.id, name: 'Toggl teammate', email: w.email, inactive: false },
+      ...(w.formerUser ? [w.formerUser] : []),
+    ]);
   if (path.endsWith('/projects'))
     return json(200, [
       {

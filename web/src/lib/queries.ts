@@ -521,3 +521,10 @@ export function useSaveTheme() {
 export function useSyncPeople() {
   return useWrite(async () => unwrap(await api.POST('/api/v1/people/sync')));
 }
+
+/** Adds someone who has left, inactive, to keep the time they recorded. */
+export function useAddFormerPerson() {
+  return useWrite(async (body: Schemas['FormerPersonInput']) =>
+    unwrap(await api.POST('/api/v1/people/former', { body })),
+  );
+}
