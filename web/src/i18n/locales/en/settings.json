@@ -236,7 +236,7 @@
       "timesheets": "Timesheets",
       "holidayPay": "Holiday pay",
       "timeOffPay": "Time off pay",
-      "startDate": "Start date",
+      "employment": "Employed",
       "expectedHours": "Expected hours a week"
     },
     "saving": "Saving",
@@ -249,7 +249,7 @@
       "timesheets": "Timesheets: people who submit are in payroll. “Reports only” tracks time for project reports and the overview, with no timesheet and no payroll.",
       "holidayPay": "Holiday pay: who is paid for the company holidays in Settings → Payroll. They’re paid without recording any time.",
       "timeOffPay": "Time off pay: whose recorded time off is paid. Without it, they still record time off, and it’s tracked but left out of their paid hours and the payroll export.",
-      "startDate": "Start date: the person’s first day. Company holidays before it don’t pay them, and pay periods that end before it don’t expect a timesheet.",
+      "employment": "Employed: when the person worked here, a period each, so someone who left and came back has two. Company holidays pay them only inside a period, and pay periods outside every one expect no timesheet or hours. Without any, they count as employed while active.",
       "expectedHours": "Expected hours a week: the hours they account for each week, worked or off. A pay period that ended short of them is flagged on Team and in Exceptions. None for someone paid only for the hours they work."
     },
     "timezoneDefault": "The organization’s",
@@ -379,7 +379,24 @@
     "holidayPayDefault": "Default: {value}",
     "timeOffPayDefault": "Default: {value}",
     "timeOffPayHint": "Without it, the time off they record is tracked but not paid.",
-    "startDateHint": "Their first day. Company holidays pay them from then on. Leave it empty if every holiday should pay them.",
+    "employment": {
+      "legend": "Employment",
+      "started": "Started",
+      "lastDay": "Last day",
+      "startedLabel": "Started, period {n}",
+      "lastDayLabel": "Last day, period {n}",
+      "remove": "Remove period {n}",
+      "add": "Add a period",
+      "hint": "Company holidays pay them inside these periods only. Leave the last day empty while they’re still here.",
+      "none": "Not set: they count as employed whenever they’re active.",
+      "since": "since {date}",
+      "problems": {
+        "noStart": "Each period needs the day it started.",
+        "endsBeforeStart": "A period can’t end before it starts.",
+        "overlap": "Periods can’t overlap.",
+        "stillGoing": "Only the latest period can still be going. Give the earlier ones a last day."
+      }
+    },
     "expectedHoursHint": "Hours they account for each week, worked or off. Empty follows the workspace; 0 expects none, such as for someone paid only for the hours they work.",
     "expectedHoursDefault": "Default: {hours}",
     "expectedHoursValue": "{hours} h",
@@ -396,7 +413,7 @@
       "name": "Name",
       "email": "Email",
       "emailHint": "Their work email. Their time in Toggl is matched by it.",
-      "startDate": "Start date",
+      "employmentHint": "When they worked here, if you know. Company holidays pay them inside these periods, so give each a last day.",
       "failed": "Couldn't add them."
     },
     "nameHint": "As the directory has it. A name changed here stays, whatever the directory says later.",

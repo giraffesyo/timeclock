@@ -18,11 +18,11 @@ const timesheetColumns = `id, person_id, period_start, period_end, status, submi
 // fall unflagged, so clocking out a minute or two early isn't a shortfall.
 const shortTolerance = 0.5
 
-// expectedHours is what a person is expected to account for in a period,
-// worked or off: a fifth of their weekly hours each weekday from their first
-// day, less what a company holiday pays that day. Holidays come off what's
-// expected rather than counting toward it, so it holds whether or not they're
-// paid for holidays.
+// expectedHours is what an active person is expected to account for in a
+// period, worked or off: a fifth of their weekly hours each weekday they're
+// employed, less what a company holiday pays that day. Holidays come off
+// what's expected rather than counting toward it, so it holds whether or not
+// they're paid for holidays.
 func expectedHours(p Person, period Period, holidays map[Date]HolidayDay) float64 {
 	if !p.Active || p.ExpectedWeeklyHours <= 0 {
 		return 0
@@ -30,7 +30,7 @@ func expectedHours(p Person, period Period, holidays map[Date]HolidayDay) float6
 	daily := p.ExpectedWeeklyHours / 5
 	var total float64
 	for _, d := range period.Days() {
-		if wd := d.Weekday(); wd == time.Saturday || wd == time.Sunday || !p.Started(d) {
+		if wd := d.Weekday(); wd == time.Saturday || wd == time.Sunday || !p.Employed(d) {
 			continue
 		}
 		total += max(0, daily-holidays[d].Hours)
@@ -133,8 +133,6 @@ func summarize(ctx context.Context, q querier, cfg Settings, p Person, period Pe
 	if err != nil {
 		return out, err
 	}
-	paid := p.Active && p.HolidayPay
-
 	var regular, overtime time.Duration
 	for _, d := range period.Days() {
 		h := byDay[d]
@@ -144,7 +142,7 @@ func summarize(ctx context.Context, q querier, cfg Settings, p Person, period Pe
 			Day: d, Regular: Hours(h.Regular), Overtime: Hours(h.Overtime), Vacation: vacation[d], Sick: sick[d],
 			UnpaidTimeOff: unpaid[d], SeparateTimeOff: separate[d], HolidayName: holidayNames[d],
 		}
-		if paid && p.Started(d) {
+		if p.HolidayPay && p.Employed(d) {
 			day.Holiday = holidays[d].Hours
 		}
 		out.Days = append(out.Days, day)

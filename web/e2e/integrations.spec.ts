@@ -260,7 +260,8 @@ test.describe('through the real backend', () => {
     const dialog = page.getByRole('dialog', { name: 'Add a former employee' });
     await expect(dialog.getByLabel('Name')).toHaveValue('Former Teammate');
     await expect(dialog.getByLabel('Email')).toHaveValue(formerEmail);
-    await dialog.getByLabel('Start date').fill('2015-06-01');
+    await dialog.getByLabel('Started, period 1').fill('2015-06-01');
+    await dialog.getByLabel('Last day, period 1').fill('2017-03-31');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(former).toContainText('Former Teammate');
@@ -295,7 +296,8 @@ test.describe('through the real backend', () => {
     expect(imported.map((e: { note: string }) => e.note)).toEqual(['Work before leaving', 'Handover']);
     expect((await me.api.get('/entries?from=2014-01-01&to=2019-12-31')).entries).toEqual([]);
     const person = (await api.get('/people')).people.find((p: { id: string }) => p.id === formerEmail);
-    expect(person).toMatchObject({ name: 'Former Teammate', active: false, startDate: '2015-06-01' });
+    expect(person).toMatchObject({ name: 'Former Teammate', active: false });
+    expect(person.employment).toEqual([{ started: '2015-06-01', lastDay: '2017-03-31' }]);
 
     // Nothing is sent to Toggl for them, even after a change in Timeclock.
     const [first] = imported;

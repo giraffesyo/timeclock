@@ -136,7 +136,7 @@ for (const mobile of [false, true]) {
 
 for (const mobile of [false, true]) {
   const device = mobile ? 'mobile' : 'desktop';
-  test(`company holidays pay someone from their start date on ${device}`, async ({
+  test(`company holidays pay someone only while they're employed, across a rehire, on ${device}`, async ({
     admin,
     adminPerson,
     me,
@@ -148,45 +148,61 @@ for (const mobile of [false, true]) {
     }
     const week = quietWeek(testInfo.parallelIndex);
     const name = `Founders Day ${Math.random().toString(36).slice(2, 8)}`;
-    const holiday = await admin.post('/holidays', { name, days: [{ day: week.day(0) }, { day: week.day(2) }] });
+    const holiday = await admin.post('/holidays', {
+      name,
+      days: [{ day: week.day(0) }, { day: week.day(2) }, { day: week.day(4) }],
+    });
 
-    // Their first day is the Tuesday, between the holiday's two days.
+    // They left on the Tuesday and came back on the Thursday: two stints.
     await page.goto('/people');
     const row = page.getByRole('row').filter({ has: page.getByRole('checkbox', { name: `Select ${me.name}` }) });
     await choose(page, row, 'Edit settings…');
     const edit = page.getByRole('dialog', { name: `Edit ${me.name}` });
-    await edit.getByLabel('Start date').fill(week.day(1));
+    await edit.getByLabel('Started, period 1').fill('1940-01-08');
+    await edit.getByLabel('Last day, period 1').fill(week.day(1));
+    await edit.getByRole('button', { name: 'Add a period' }).click();
+    await edit.getByLabel('Started, period 2').fill(week.day(3));
+
+    // A period that overlaps another can't be saved.
+    await edit.getByRole('button', { name: 'Add a period' }).click();
+    await edit.getByLabel('Started, period 3').fill(week.day(1));
+    await expect(edit.getByRole('alert')).toHaveText('Periods can’t overlap.');
+    await expect(edit.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await edit.getByRole('button', { name: 'Remove period 3' }).click();
+    await expect(edit.getByRole('alert')).toHaveCount(0);
+
     // The menu fades out behind the dialog; capture once it's gone.
     await expect(page.getByRole('menu')).toHaveCount(0);
     await page.waitForTimeout(300);
-    await page.screenshot({ path: `/tmp/timeclock-start-date-dialog-${device}.png` });
-    await testInfo.attach(`Start date in People ${device}`, {
-      path: `/tmp/timeclock-start-date-dialog-${device}.png`,
+    await page.screenshot({ path: `/tmp/timeclock-employment-dialog-${device}.png` });
+    await testInfo.attach(`Employment in People ${device}`, {
+      path: `/tmp/timeclock-employment-dialog-${device}.png`,
       contentType: 'image/png',
     });
     await edit.getByRole('button', { name: 'Save' }).click();
     await expect(edit).toHaveCount(0);
     const saved = (await admin.get('/people')).people.find((p: { id: string }) => p.id === me.id);
-    expect(saved).toMatchObject({ startDate: week.day(1) });
+    expect(saved.employment).toEqual([{ started: '1940-01-08', lastDay: week.day(1) }, { started: week.day(3) }]);
     if (!mobile) {
       await expect(async () => {
         const display = page.getByRole('dialog', { name: 'Display options' });
         if (!(await display.isVisible())) await page.getByRole('button', { name: 'Display options' }).click();
-        await display.getByRole('button', { name: 'Start date' }).click({ timeout: 1000 });
+        await display.getByRole('button', { name: 'Employed' }).click({ timeout: 1000 });
       }).toPass();
       await page.keyboard.press('Escape');
-      await expect(row).toContainText(week.day(1).slice(0, 4));
+      await expect(row).toContainText('since');
     }
 
-    // The holiday before their first day is named but doesn't pay them; the one after does.
-    expect((await me.api.get(`/timesheet?day=${week.day(0)}`)).holiday).toBe(8);
+    // The holiday between their stints is named but doesn't pay them; the ones inside do.
+    expect((await me.api.get(`/timesheet?day=${week.day(0)}`)).holiday).toBe(16);
     await me.page.goto(`/timesheet?day=${week.day(0)}`);
-    await expect(dayRow(me.page, week.day(0)).row).toContainText(name);
-    await expect(dayRow(me.page, week.day(0)).holiday).toHaveText('0.00');
-    await expect(dayRow(me.page, week.day(2)).holiday).toHaveText('8.00');
-    await me.page.screenshot({ path: `/tmp/timeclock-start-date-timesheet-${device}.png` });
-    await testInfo.attach(`Timesheet around a start date ${device}`, {
-      path: `/tmp/timeclock-start-date-timesheet-${device}.png`,
+    await expect(dayRow(me.page, week.day(2)).row).toContainText(name);
+    await expect(dayRow(me.page, week.day(0)).holiday).toHaveText('8.00');
+    await expect(dayRow(me.page, week.day(2)).holiday).toHaveText('0.00');
+    await expect(dayRow(me.page, week.day(4)).holiday).toHaveText('8.00');
+    await me.page.screenshot({ path: `/tmp/timeclock-employment-timesheet-${device}.png` });
+    await testInfo.attach(`Timesheet across a rehire ${device}`, {
+      path: `/tmp/timeclock-employment-timesheet-${device}.png`,
       contentType: 'image/png',
     });
 

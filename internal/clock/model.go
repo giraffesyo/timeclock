@@ -96,8 +96,8 @@ type Person struct {
 	TimeOffPay bool `json:"timeOffPay" doc:"The time off they record is paid. Without, it is tracked but not paid."`
 	// TimeOffPayOverride is their own choice; nil follows the workspace.
 	TimeOffPayOverride *bool `json:"timeOffPayOverride" nullable:"true" doc:"Set for this person; null follows the workspace's time off pay."`
-	// StartDate is their first day, when known.
-	StartDate *Date `json:"startDate" nullable:"true" format:"date" doc:"Their first day. Company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Null when not set."`
+	// Employment is when they worked here, a stint each, earliest first.
+	Employment []EmploymentPeriod `json:"employment" nullable:"false" doc:"When they worked here, earliest first: a stint each, so someone who left and came back has two. Company holidays pay them inside a stint, and expected hours and timesheets apply in one. Empty when not set: they're treated as employed while active."`
 	// ExpectedWeeklyHours is what applies: their own, or else the workspace's.
 	ExpectedWeeklyHours float64 `json:"expectedWeeklyHours" doc:"Hours a week they're expected to account for, worked or off. 0 expects none."`
 	// ExpectedWeeklyHoursOverride is their own; nil follows the workspace.
@@ -106,9 +106,40 @@ type Person struct {
 	NameSetHere bool `json:"nameSetHere" doc:"An admin set their name in Timeclock, so the host's directory doesn't replace it."`
 }
 
-// Started reports whether d is on or after the person's first day. Someone
-// with no start date has always started.
-func (p Person) Started(d Date) bool { return p.StartDate == nil || !d.Before(*p.StartDate) }
+// EmploymentPeriod is one stint working here.
+type EmploymentPeriod struct {
+	Started Date  `json:"started" format:"date" doc:"Their first day of the stint."`
+	LastDay *Date `json:"lastDay,omitempty" nullable:"true" format:"date" doc:"Their last day of the stint. Absent or null while it's still going."`
+}
+
+// Employed reports whether the person worked here on d: inside one of their
+// stints. A stint without a last day counts only while they're active, so
+// someone deactivated without one isn't paid on and on. Someone with no
+// stints counts as employed whenever they're active.
+func (p Person) Employed(d Date) bool {
+	if len(p.Employment) == 0 {
+		return p.Active
+	}
+	for _, e := range p.Employment {
+		if d.Before(e.Started) {
+			continue
+		}
+		if e.LastDay == nil && p.Active || e.LastDay != nil && !d.After(*e.LastDay) {
+			return true
+		}
+	}
+	return false
+}
+
+// EmployedDuring reports whether the person worked here on any day of period.
+func (p Person) EmployedDuring(period Period) bool {
+	for _, d := range period.Days() {
+		if p.Employed(d) {
+			return true
+		}
+	}
+	return false
+}
 
 // Actor is the person making a request.
 type Actor struct {
@@ -264,7 +295,7 @@ type PeriodSummary struct {
 	Running        bool       `json:"running" doc:"A clock is running; its time isn't counted until it stops."`
 	Timesheet      *Timesheet `json:"timesheet,omitempty" doc:"Absent until the person submits."`
 	// ExpectedHours is what they're expected to account for in the period.
-	ExpectedHours float64 `json:"expectedHours" doc:"Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected."`
+	ExpectedHours float64 `json:"expectedHours" doc:"Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday they're employed, less what a company holiday pays that day. 0 when none are expected."`
 	// ShortHours is how far an ended period fell short of ExpectedHours.
 	ShortHours float64 `json:"shortHours" doc:"How far the period fell short of the expected hours, counting time worked and every kind of time off, pending included. Only for a period that has ended, and only past half an hour; otherwise 0."`
 }

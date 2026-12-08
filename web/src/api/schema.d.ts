@@ -1220,6 +1220,18 @@ export interface components {
             approve: boolean;
             note?: string;
         };
+        EmploymentPeriod: {
+            /**
+             * Format: date
+             * @description Their last day of the stint. Absent or null while it's still going.
+             */
+            lastDay?: string | null;
+            /**
+             * Format: date
+             * @description Their first day of the stint.
+             */
+            started: string;
+        };
         Entry: {
             /**
              * Format: uri
@@ -1364,12 +1376,9 @@ export interface components {
             readonly $schema?: string;
             /** @description Their work email. People are matched by it, such as to their time in Toggl. */
             email: string;
+            /** @description When they worked here, when known: a stint each, so company holidays pay them inside one. A stint without a last day counts only while someone is active, so give each a last day. */
+            employment?: components["schemas"]["EmploymentPeriod"][] | null;
             name: string;
-            /**
-             * Format: date
-             * @description Their first day, when known.
-             */
-            startDate?: string | null;
         };
         GoogleStatusBody: {
             /**
@@ -1546,7 +1555,7 @@ export interface components {
             days: components["schemas"]["DaySummary"][] | null;
             /**
              * Format: double
-             * @description Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected.
+             * @description Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday they're employed, less what a company holiday pays that day. 0 when none are expected.
              */
             expectedHours: number;
             /**
@@ -1619,7 +1628,7 @@ export interface components {
             days: components["schemas"]["DaySummary"][] | null;
             /**
              * Format: double
-             * @description Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected.
+             * @description Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday they're employed, less what a company holiday pays that day. 0 when none are expected.
              */
             expectedHours: number;
             /**
@@ -1679,6 +1688,8 @@ export interface components {
             /** @description The manager supplied by the host directory, used when no local override is set. */
             directoryManagerId: string;
             email: string;
+            /** @description When they worked here, earliest first: a stint each, so someone who left and came back has two. Company holidays pay them inside a stint, and expected hours and timesheets apply in one. Empty when not set: they're treated as employed while active. */
+            employment: components["schemas"]["EmploymentPeriod"][];
             /**
              * Format: double
              * @description Hours a week they're expected to account for, worked or off. 0 expects none.
@@ -1706,11 +1717,6 @@ export interface components {
             overtimeExempt: boolean;
             /** @description The person's id in the payroll system, for the export. */
             payrollId: string;
-            /**
-             * Format: date
-             * @description Their first day. Company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Null when not set.
-             */
-            startDate: string | null;
             /** @description They submit timesheets and are in payroll. Without, their time is for reports only. */
             submitsTimesheets: boolean;
             /** @description Set for this person; null follows the workspace's setting. */
@@ -1734,6 +1740,8 @@ export interface components {
             readonly $schema?: string;
             /** @description Inactive people are left out of payroll reports and exceptions. */
             active: boolean;
+            /** @description When they worked here, a stint each: company holidays pay them inside a stint, and expected hours and timesheets apply in one. Stints can't overlap, and only the latest may still be going. Absent, null or empty sets none: they're treated as employed while active. */
+            employment?: components["schemas"]["EmploymentPeriod"][] | null;
             /**
              * Format: double
              * @description Hours a week they're expected to account for, worked or off; 0 expects none. Absent or null follows the workspace's setting.
@@ -1747,11 +1755,6 @@ export interface components {
             name?: string | null;
             overtimeExempt: boolean;
             payrollId: string;
-            /**
-             * Format: date
-             * @description Their first day: company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Absent or null sets none.
-             */
-            startDate?: string | null;
             /** @description Whether they submit timesheets and are in payroll. Absent or null follows the workspace's setting. */
             submitsTimesheets?: boolean | null;
             /** @description Whether the time off they record is paid. Absent or null follows the workspace's setting. */

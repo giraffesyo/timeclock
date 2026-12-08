@@ -1,6 +1,7 @@
 import { ConfirmModal } from '@parallelworks/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { draftsValid, EmploymentFields, fromDrafts, toDrafts } from '@/components/employment-fields';
 import { controlClass, Field } from '@/components/field';
 import { ErrorNote } from '@/components/page';
 import { PersonSelect, personChoices } from '@/components/person-select';
@@ -19,7 +20,7 @@ const current = (p: Person): PersonUpdate => ({
   submitsTimesheets: p.submitsTimesheetsOverride,
   holidayPay: p.holidayPayOverride,
   timeOffPay: p.timeOffPayOverride,
-  startDate: p.startDate,
+  employment: p.employment,
   expectedWeeklyHours: p.expectedWeeklyHoursOverride,
 });
 
@@ -34,6 +35,7 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
   // Sent only when changed: a name set here stays, and empty follows the directory again.
   const [name, setName] = useState(person.name);
   const renamed = name.trim() !== person.name;
+  const [employment, setEmployment] = useState(() => toDrafts(person.employment));
 
   // The current manager stays choosable even when inactive or unknown here.
   const managers = people.filter((p) => p.id !== person.id && (p.active || p.id === draft.managerId));
@@ -46,6 +48,7 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
       onClose={onClose}
       title={t('editTitle', { name: person.name })}
       confirmLabel={tc('save')}
+      confirmDisabled={!draftsValid(employment)}
       closeOnConfirm={false}
       // Its first field is a picker that opens as it takes focus, over the dialog's buttons.
       initialFocus="confirm"
@@ -54,6 +57,7 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
           await update.mutateAsync({
             id: person.id,
             ...draft,
+            employment: fromDrafts(employment),
             payrollId: draft.payrollId.trim(),
             ...(renamed ? { name: name.trim() } : {}),
           });
@@ -106,14 +110,14 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
             <option value="false">{t('reportsOnly')}</option>
           </select>
         </Field>
-        <Field label={t('columns.startDate')} hint={t('startDateHint')}>
-          <input
-            type="date"
-            className={controlClass}
-            value={draft.startDate ?? ''}
-            onChange={(e) => set({ startDate: e.target.value || null })}
-          />
-        </Field>
+        <EmploymentFields
+          value={employment}
+          onChange={(next) => {
+            setEmployment(next);
+            update.reset();
+          }}
+          hint={t('employment.hint')}
+        />
         <Field label={t('columns.expectedHours')} hint={t('expectedHoursHint')}>
           <input
             type="number"

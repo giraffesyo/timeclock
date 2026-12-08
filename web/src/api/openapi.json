@@ -464,6 +464,28 @@
         ],
         "type": "object"
       },
+      "EmploymentPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "lastDay": {
+            "description": "Their last day of the stint. Absent or null while it's still going.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started": {
+            "description": "Their first day of the stint.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "started"
+        ],
+        "type": "object"
+      },
       "Entry": {
         "additionalProperties": false,
         "properties": {
@@ -805,18 +827,21 @@
             "minLength": 3,
             "type": "string"
           },
+          "employment": {
+            "description": "When they worked here, when known: a stint each, so company holidays pay them inside one. A stint without a last day counts only while someone is active, so give each a last day.",
+            "items": {
+              "$ref": "#/components/schemas/EmploymentPeriod"
+            },
+            "maxItems": 50,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "name": {
             "maxLength": 120,
             "minLength": 1,
             "type": "string"
-          },
-          "startDate": {
-            "description": "Their first day, when known.",
-            "format": "date",
-            "type": [
-              "string",
-              "null"
-            ]
           }
         },
         "required": [
@@ -1301,7 +1326,7 @@
             ]
           },
           "expectedHours": {
-            "description": "Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected.",
+            "description": "Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday they're employed, less what a company holiday pays that day. 0 when none are expected.",
             "format": "double",
             "type": "number"
           },
@@ -1452,7 +1477,7 @@
             ]
           },
           "expectedHours": {
-            "description": "Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday from their start date, less what a company holiday pays that day. 0 when none are expected.",
+            "description": "Hours they're expected to account for in the period, worked or off: a fifth of their weekly expected hours each weekday they're employed, less what a company holiday pays that day. 0 when none are expected.",
             "format": "double",
             "type": "number"
           },
@@ -1560,6 +1585,13 @@
           "email": {
             "type": "string"
           },
+          "employment": {
+            "description": "When they worked here, earliest first: a stint each, so someone who left and came back has two. Company holidays pay them inside a stint, and expected hours and timesheets apply in one. Empty when not set: they're treated as employed while active.",
+            "items": {
+              "$ref": "#/components/schemas/EmploymentPeriod"
+            },
+            "type": "array"
+          },
           "expectedWeeklyHours": {
             "description": "Hours a week they're expected to account for, worked or off. 0 expects none.",
             "format": "double",
@@ -1613,14 +1645,6 @@
             "description": "The person's id in the payroll system, for the export.",
             "type": "string"
           },
-          "startDate": {
-            "description": "Their first day. Company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Null when not set.",
-            "format": "date",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "submitsTimesheets": {
             "description": "They submit timesheets and are in payroll. Without, their time is for reports only.",
             "type": "boolean"
@@ -1671,7 +1695,7 @@
           "holidayPayOverride",
           "timeOffPay",
           "timeOffPayOverride",
-          "startDate",
+          "employment",
           "expectedWeeklyHours",
           "expectedWeeklyHoursOverride",
           "nameSetHere"
@@ -1693,6 +1717,17 @@
           "active": {
             "description": "Inactive people are left out of payroll reports and exceptions.",
             "type": "boolean"
+          },
+          "employment": {
+            "description": "When they worked here, a stint each: company holidays pay them inside a stint, and expected hours and timesheets apply in one. Stints can't overlap, and only the latest may still be going. Absent, null or empty sets none: they're treated as employed while active.",
+            "items": {
+              "$ref": "#/components/schemas/EmploymentPeriod"
+            },
+            "maxItems": 50,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "expectedWeeklyHours": {
             "description": "Hours a week they're expected to account for, worked or off; 0 expects none. Absent or null follows the workspace's setting.",
@@ -1729,14 +1764,6 @@
           "payrollId": {
             "maxLength": 64,
             "type": "string"
-          },
-          "startDate": {
-            "description": "Their first day: company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Absent or null sets none.",
-            "format": "date",
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "submitsTimesheets": {
             "description": "Whether they submit timesheets and are in payroll. Absent or null follows the workspace's setting.",

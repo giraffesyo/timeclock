@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -142,23 +143,78 @@ const personColumns = `id, name, email, timezone, CASE WHEN manager_id <> '' THE
 	coalesce(submits_timesheets, (SELECT submit_timesheets FROM settings WHERE settings.workspace_id = people.workspace_id)),
 	host_admin, host_admin OR admin, holiday_pay,
 	coalesce(holiday_pay, (SELECT holiday_pay FROM settings WHERE settings.workspace_id = people.workspace_id)), time_off_pay,
-	coalesce(time_off_pay, (SELECT time_off_pay FROM settings WHERE settings.workspace_id = people.workspace_id)), start_date,
+	coalesce(time_off_pay, (SELECT time_off_pay FROM settings WHERE settings.workspace_id = people.workspace_id)),
+	(SELECT coalesce(json_agg(json_build_object('started', e.started, 'lastDay', e.last_day) ORDER BY e.started), '[]'::json)
+		FROM employment e WHERE e.workspace_id = people.workspace_id AND e.person_id = people.id),
 	expected_weekly_hours::float8,
 	coalesce(expected_weekly_hours, (SELECT expected_weekly_hours FROM settings WHERE settings.workspace_id = people.workspace_id))::float8,
 	name_set_here`
 
 func scanPerson(row pgx.Row) (Person, error) {
 	var p Person
-	var start *time.Time
+	var employment []byte
 	err := row.Scan(&p.ID, &p.Name, &p.Email, &p.Timezone, &p.ManagerID, &p.OvertimeExempt, &p.PayrollID, &p.Active, &p.AvatarURL,
 		&p.DirectoryManagerID, &p.ManagerOverrideID, &p.SubmitsTimesheetsOverride, &p.SubmitsTimesheets, &p.HostAdmin, &p.Admin,
-		&p.HolidayPayOverride, &p.HolidayPay, &p.TimeOffPayOverride, &p.TimeOffPay, &start,
+		&p.HolidayPayOverride, &p.HolidayPay, &p.TimeOffPayOverride, &p.TimeOffPay, &employment,
 		&p.ExpectedWeeklyHoursOverride, &p.ExpectedWeeklyHours, &p.NameSetHere)
-	if start != nil {
-		d := DateFromTime(*start)
-		p.StartDate = &d
+	if err != nil {
+		return p, err
 	}
-	return p, err
+	if err := json.Unmarshal(employment, &p.Employment); err != nil {
+		return p, fmt.Errorf("read employment: %w", err)
+	}
+	return p, nil
+}
+
+// maxEmployment bounds how many stints one person has.
+const maxEmployment = 50
+
+// checkEmployment puts stints in order and refuses ones that overlap, end
+// before they start, or come after one still going.
+func checkEmployment(periods []EmploymentPeriod) ([]EmploymentPeriod, error) {
+	if len(periods) > maxEmployment {
+		return nil, invalidField("employment", fmt.Sprintf("at most %d periods", maxEmployment))
+	}
+	out := slices.Clone(periods)
+	slices.SortFunc(out, func(a, b EmploymentPeriod) int { return a.Started.Time().Compare(b.Started.Time()) })
+	for i, e := range out {
+		if e.Started.IsZero() {
+			return nil, invalidField("employment", "every period needs the day it started")
+		}
+		if e.LastDay != nil && e.LastDay.Before(e.Started) {
+			return nil, invalidField("employment", fmt.Sprintf("the period from %s ends before it starts", e.Started))
+		}
+		if i == 0 {
+			continue
+		}
+		prev := out[i-1]
+		if prev.LastDay == nil {
+			return nil, invalidField("employment", fmt.Sprintf("the period from %s is still going, so it needs a last day before another starts", prev.Started))
+		}
+		if !e.Started.After(*prev.LastDay) {
+			return nil, invalidField("employment", fmt.Sprintf("the periods from %s and %s overlap", prev.Started, e.Started))
+		}
+	}
+	return out, nil
+}
+
+// setEmployment replaces a person's stints with ones checkEmployment passed.
+func setEmployment(ctx context.Context, q querier, personID string, periods []EmploymentPeriod) error {
+	if _, err := q.Exec(ctx, `DELETE FROM employment WHERE workspace_id = $W AND person_id = $1`, personID); err != nil {
+		return fmt.Errorf("set employment: %w", err)
+	}
+	for _, e := range periods {
+		var last *time.Time
+		if e.LastDay != nil {
+			t := e.LastDay.Time()
+			last = &t
+		}
+		if _, err := q.Exec(ctx, `INSERT INTO employment (workspace_id, person_id, started, last_day) VALUES ($W, $1, $2, $3)`,
+			personID, e.Started.Time(), last); err != nil {
+			return fmt.Errorf("set employment: %w", err)
+		}
+	}
+	return nil
 }
 
 // Sync records the host's current answer about a person and returns them as
@@ -304,8 +360,8 @@ type PersonUpdate struct {
 	HolidayPay *bool `json:"holidayPay,omitempty" nullable:"true" doc:"Whether they are paid for company holidays. Absent or null follows the workspace's setting."`
 	// TimeOffPay is this person's own choice; absent or null follows the workspace.
 	TimeOffPay *bool `json:"timeOffPay,omitempty" nullable:"true" doc:"Whether the time off they record is paid. Absent or null follows the workspace's setting."`
-	// StartDate is their first day; absent or null is none.
-	StartDate *Date `json:"startDate,omitempty" nullable:"true" format:"date" doc:"Their first day: company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Absent or null sets none."`
+	// Employment is when they worked here; absent or null is none.
+	Employment []EmploymentPeriod `json:"employment,omitempty" nullable:"true" maxItems:"50" doc:"When they worked here, a stint each: company holidays pay them inside a stint, and expected hours and timesheets apply in one. Stints can't overlap, and only the latest may still be going. Absent, null or empty sets none: they're treated as employed while active."`
 	// ExpectedWeeklyHours is this person's own; absent or null follows the workspace.
 	ExpectedWeeklyHours *float64 `json:"expectedWeeklyHours,omitempty" nullable:"true" minimum:"0" maximum:"168" doc:"Hours a week they're expected to account for, worked or off; 0 expects none. Absent or null follows the workspace's setting."`
 	// Name renames them; absent or null keeps their name.
@@ -326,8 +382,12 @@ func (s *Service) UpdatePerson(ctx context.Context, actor Actor, id string, in P
 	if in.Name != nil && len([]rune(strings.TrimSpace(*in.Name))) > 120 {
 		return Person{}, invalidField("name", "at most 120 characters")
 	}
+	employment, err := checkEmployment(in.Employment)
+	if err != nil {
+		return Person{}, err
+	}
 	var out Person
-	err := s.tx(ctx, id, func(tx querier) error {
+	err = s.tx(ctx, id, func(tx querier) error {
 		before, err := person(ctx, tx, id)
 		if err != nil {
 			return err
@@ -337,10 +397,8 @@ func (s *Service) UpdatePerson(ctx context.Context, actor Actor, id string, in P
 				return err
 			}
 		}
-		var start *time.Time
-		if in.StartDate != nil {
-			t := in.StartDate.Time()
-			start = &t
+		if err := setEmployment(ctx, tx, id, employment); err != nil {
+			return err
 		}
 		// A new name is set here and stays; empty follows the directory again.
 		var name *string
@@ -349,13 +407,13 @@ func (s *Service) UpdatePerson(ctx context.Context, actor Actor, id string, in P
 			name = &trimmed
 		}
 		out, err = scanPerson(tx.QueryRow(ctx, `UPDATE people SET manager_id = $2, overtime_exempt = $3, payroll_id = $4,
-			active = $5, timezone = $6, submits_timesheets = $7, holiday_pay = $8, time_off_pay = $9, start_date = $10,
-			expected_weekly_hours = $11,
-			name = CASE WHEN coalesce($12::text, '') = '' THEN name ELSE $12::text END,
-			name_set_here = CASE WHEN $12::text IS NULL THEN name_set_here ELSE $12::text <> '' END,
+			active = $5, timezone = $6, submits_timesheets = $7, holiday_pay = $8, time_off_pay = $9,
+			expected_weekly_hours = $10,
+			name = CASE WHEN coalesce($11::text, '') = '' THEN name ELSE $11::text END,
+			name_set_here = CASE WHEN $11::text IS NULL THEN name_set_here ELSE $11::text <> '' END,
 			updated_at = now()
 			WHERE id = $1 AND workspace_id = $W RETURNING `+personColumns,
-			id, in.ManagerID, in.OvertimeExempt, in.PayrollID, in.Active, in.Timezone, in.SubmitsTimesheets, in.HolidayPay, in.TimeOffPay, start,
+			id, in.ManagerID, in.OvertimeExempt, in.PayrollID, in.Active, in.Timezone, in.SubmitsTimesheets, in.HolidayPay, in.TimeOffPay,
 			in.ExpectedWeeklyHours, name))
 		if err != nil {
 			return fmt.Errorf("update person: %w", err)
