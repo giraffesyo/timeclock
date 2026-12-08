@@ -2,7 +2,7 @@ import { confirmation, expect, lastWeek, test } from './fixtures';
 
 for (const mobile of [false, true]) {
   const device = mobile ? 'mobile' : 'desktop';
-  test(`a manager sees everyone below them, and only each person's own manager decides, on ${device}`, async ({
+  test(`a manager sees, changes and approves the time of everyone below them on ${device}`, async ({
     me,
     someone,
     manages,
@@ -18,53 +18,58 @@ for (const mobile of [false, true]) {
     await me.api.post('/time-off', { kind: 'vacation', from: week.day(3), to: week.day(3), hours: 8 });
     const shot = async (name: string) => {
       const path = testInfo.outputPath(`${name} ${device}.png`);
-      await top.page.screenshot({ path });
+      await top.page.screenshot({ path, animations: 'disabled' });
       await testInfo.attach(`${name} ${device}`, { path, contentType: 'image/png' });
     };
 
-    // top sees my timesheet, but it's mine and my manager's to change and submit.
+    // top opens my timesheet and can submit it for me, as my own manager could.
     await top.page.goto(`/timesheet?person=${me.id}&day=${week.day(1)}`);
-    await expect(top.page.getByRole('main')).toContainText(
-      `${me.name} reports to you through someone else. You can see this time`,
-    );
-    await expect(top.page.getByRole('button', { name: /^Submit/ })).toHaveCount(0);
-    await shot('Timesheet of someone further down');
-    const end = week.at(2, '17:00');
-    const refused = await top.api.try('post', '/entries', {
+    await expect(top.page.getByRole('button', { name: `Submit for ${me.name}` })).toBeVisible();
+    await expect(top.page.getByRole('main')).not.toContainText('reports to you through someone else');
+    // And record time for me.
+    await top.api.post('/entries', {
       personId: me.id,
+      projectId: await top.api.project('Acme / Platform'),
       startedAt: week.at(2, '09:00'),
-      endedAt: end,
+      endedAt: week.at(2, '11:00'),
+      note: 'Recorded by my manager’s manager',
     });
-    expect(refused.status()).toBe(403);
 
-    // Submitted, it's on top's Team, but mid decides it.
+    // Submitted, it waits for top as well as mid, and top approves it.
     await me.api.post('/timesheet/submit', { day: week.day(1) });
     await top.page.goto(`/team?day=${week.day(1)}`);
-    const row = top.page.getByRole('row').filter({ hasText: me.name });
-    await expect(row).toContainText('Their manager decides it.');
-    await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0);
-    await expect(top.page.getByRole('row').filter({ hasText: mid.name })).toBeVisible();
-    // It doesn't wait for top, so top's count of waiting timesheets doesn't include it.
     const waiting = (page: typeof top.page) =>
       page.getByText('Timesheets waiting', { exact: true }).locator('xpath=..');
-    await expect(waiting(top.page)).toContainText(/^Timesheets waiting0in this pay period$/);
+    await expect(waiting(top.page)).toContainText(/^Timesheets waiting1in this pay period$/);
+    const row = top.page.getByRole('row').filter({ hasText: me.name });
+    await expect(row).toContainText('10.00');
     await shot('Team with someone further down');
-    const sheet = await me.api.get(`/timesheet?day=${week.day(1)}`);
-    const denied = await top.api.try('post', `/timesheets/${sheet.timesheet.id}/decision`, { approve: true });
-    expect(denied.status()).toBe(403);
+    if (mobile) {
+      // A phone's row has no room for the button: Approve is in its menu.
+      await expect(async () => {
+        await row.getByRole('button', { name: 'More actions' }).click();
+        await top.page.getByRole('menu').getByRole('menuitem', { name: 'Approve' }).click({ timeout: 1000 });
+      }).toPass();
+    } else {
+      await row.getByRole('button', { name: 'Approve' }).click();
+    }
+    await confirmation(top.page).getByRole('button', { name: 'Approve' }).click();
+    await expect(row).toContainText('Approved');
 
-    // Every report reaches down: my time off is in top's Time off report.
+    // My time off waits for top too.
+    const forTop = top.page
+      .locator('section')
+      .filter({ has: top.page.getByRole('heading', { name: 'Waiting for you' }) });
+    await expect(forTop).toContainText(me.name);
+
+    // And every report reaches down.
     const year = week.day(3).slice(0, 4);
     await top.page.goto(`/reports?tab=timeOff&year=${year}`);
     await expect(top.page.getByRole('main')).toContainText('directly or through others');
     await expect(top.page.getByRole('row').filter({ hasText: me.name })).toBeVisible();
 
-    // mid, my own manager, approves it.
+    // mid, my own manager, sees it approved, and can still send it back.
     await mid.page.goto(`/team?day=${week.day(1)}`);
-    await expect(waiting(mid.page)).toContainText(/^Timesheets waiting1in this pay period$/);
-    const midRow = mid.page.getByRole('row').filter({ hasText: me.name });
-    await midRow.getByRole('button', { name: 'Approve' }).click();
-    await confirmation(mid.page).getByRole('button', { name: 'Approve' }).click();
-    await expect(midRow).toContainText('Approved');
+    await expect(mid.page.getByRole('row').filter({ hasText: me.name })).toContainText('Approved');
   });
 }

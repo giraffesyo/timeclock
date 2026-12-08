@@ -355,21 +355,15 @@ func (s *Service) viewable(ctx context.Context, q querier, actor Actor, personID
 	return p, nil
 }
 
-// decidable is viewable for approving: the person's manager or an admin, and
-// never a manager deciding their own time.
+// decidable is viewable for approving: any manager above the person, however
+// far up, or an admin, and never a manager deciding their own time.
 func (s *Service) decidable(ctx context.Context, q querier, actor Actor, personID string) (Person, error) {
 	p, err := s.viewable(ctx, q, actor, personID)
 	if err != nil {
 		return p, err
 	}
-	if actor.Admin {
-		return p, nil
-	}
-	if p.ID == actor.ID {
+	if !actor.Admin && p.ID == actor.ID {
 		return p, ErrOwnApproval.New("").AsDenial()
-	}
-	if p.ManagerID != actor.ID {
-		return p, forbidden("only the person's manager or an admin decides this")
 	}
 	return p, nil
 }

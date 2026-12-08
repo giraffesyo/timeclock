@@ -103,16 +103,13 @@ func (s *Service) RecentWork(ctx context.Context, actor Actor, limit int) ([]Rec
 	return out, nil
 }
 
-// writable returns the person whose time actor is changing: their own, or a
-// direct report's for their manager, or anyone's for an admin. A manager
-// higher up sees the time but leaves changes to the person's own manager.
+// writable returns the person whose time actor is changing: their own, or
+// that of anyone below them for a manager, however far down, or anyone's for
+// an admin.
 func (s *Service) writable(ctx context.Context, q querier, actor Actor, personID string) (Person, error) {
 	p, err := s.viewable(ctx, q, actor, personID)
 	if err != nil {
 		return p, err
-	}
-	if !actor.Admin && p.ID != actor.ID && p.ManagerID != actor.ID {
-		return p, forbidden("only the person, their manager or an admin changes their time")
 	}
 	if !p.Active && !actor.Admin {
 		return p, forbidden("this person no longer tracks time")

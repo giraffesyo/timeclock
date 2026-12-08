@@ -79,11 +79,12 @@ func timeOff(ctx context.Context, q querier, personID string, from, to Date) ([]
 }
 
 // decidableBy limits time off (aliased o, its person p) to what actor may
-// decide: their reports', or everyone's for an admin.
-const decidableBy = `($1 OR ((CASE WHEN p.manager_id <> '' THEN p.manager_id ELSE p.host_manager_id END) = $2 AND p.id <> $2))`
+// decide: that of anyone below them, however far down, or everyone's for an
+// admin.
+var decidableBy = `($1 OR (p.id <> $2 AND p.id IN ` + under("$2") + `))`
 
-// PendingTimeOff lists the time off waiting for actor's decision: their
-// reports', or everyone's for an admin.
+// PendingTimeOff lists the time off waiting for actor's decision: that of
+// anyone below them, or everyone's for an admin.
 func (s *Service) PendingTimeOff(ctx context.Context, actor Actor) ([]TimeOff, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+prefixed("o", timeOffColumns)+`, `+timeOffLocked+` FROM time_off o JOIN people p ON p.id = o.person_id AND p.workspace_id = o.workspace_id
 		WHERE o.workspace_id = $W AND o.status = 'pending' AND `+decidableBy+`
@@ -103,8 +104,8 @@ func (s *Service) PendingTimeOff(ctx context.Context, actor Actor) ([]TimeOff, e
 const unapprovedSince = 31
 
 // UnapprovedTimeOff lists time off recorded where no approval is needed and
-// that no one has approved yet, which actor may approve anyway: their
-// active reports', or everyone's for an admin, from a month ago on.
+// that no one has approved yet, which actor may approve anyway: that of
+// anyone active below them, or everyone's for an admin, from a month ago on.
 func (s *Service) UnapprovedTimeOff(ctx context.Context, actor Actor) ([]TimeOff, error) {
 	cfg, err := settings(ctx, s.pool)
 	if err != nil {
