@@ -28,8 +28,7 @@ func (s *Service) Activity(ctx context.Context, actor Actor) ([]Activity, error)
 
 	rows, err := s.pool.Query(ctx, entrySelect+`
 		WHERE e.workspace_id = $W AND e.started_at < $3 AND coalesce(e.ended_at, $3) > $2
-		AND ($4 OR e.person_id = $5 OR e.person_id IN (SELECT id FROM people
-			WHERE workspace_id = $W AND (CASE WHEN manager_id <> '' THEN manager_id ELSE host_manager_id END) = $5))
+		AND ($4 OR e.person_id = $5 OR e.person_id IN `+under("$5")+`)
 		ORDER BY e.started_at`, cfg.Timezone, since, now, actor.Admin, actor.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read activity: %w", err)
@@ -98,7 +97,7 @@ func (s *Service) HoursByDayAndProject(ctx context.Context, actor Actor, from, t
 	rows, err := s.pool.Query(ctx, `SELECT coalesce(e.project_id::text, ''), pe.timezone, e.started_at, least(coalesce(e.ended_at, $3), $3)
 		FROM time_entries e JOIN people pe ON pe.id = e.person_id AND pe.workspace_id = e.workspace_id
 		WHERE e.workspace_id = $W AND e.started_at < least($2, $3) AND coalesce(e.ended_at, $3) > $1
-		AND (pe.id = $5 OR (NOT $6 AND ($4 OR (CASE WHEN pe.manager_id <> '' THEN pe.manager_id ELSE pe.host_manager_id END) = $5)))`,
+		AND (pe.id = $5 OR (NOT $6 AND ($4 OR pe.id IN `+under("$5")+`)))`,
 		from.AddDays(-1).Time(), to.AddDays(2).Time(), now, actor.Admin, actor.ID, mine)
 	if err != nil {
 		return nil, fmt.Errorf("hours by day: %w", err)

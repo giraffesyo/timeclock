@@ -43,7 +43,7 @@ func (s *Service) TimeOffReport(ctx context.Context, actor Actor, from, to Date)
 		JOIN people pe ON pe.workspace_id = o.workspace_id AND pe.id = o.person_id
 		JOIN time_off_types t ON t.workspace_id = o.workspace_id AND t.id = o.type_id
 		WHERE o.workspace_id = $W AND o.day BETWEEN $1 AND $2 AND o.status <> 'rejected'
-		AND ($4 OR pe.id = $5 OR (CASE WHEN pe.manager_id <> '' THEN pe.manager_id ELSE pe.host_manager_id END) = $5)
+		AND ($4 OR pe.id = $5 OR pe.id IN `+under("$5")+`)
 		GROUP BY o.person_id, pe.name, pe.active, o.type_id, t.name, t.pays_as, t.position, t.created_at
 		ORDER BY lower(pe.name), o.person_id, t.position, t.created_at, o.type_id`,
 		from.Time(), to.Time(), s.Today(cfg).Time(), actor.Admin, actor.ID)

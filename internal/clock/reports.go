@@ -137,7 +137,7 @@ func (s *Service) ProjectReport(ctx context.Context, actor Actor, from, to Date)
 				($2::timestamp AT TIME ZONE coalesce(nullif(pe.timezone, ''), $5)) AS hi
 			FROM time_entries t JOIN people pe ON pe.id = t.person_id AND pe.workspace_id = t.workspace_id
 			WHERE t.workspace_id = $W AND t.ended_at IS NOT NULL
-			AND ($3 OR pe.id = $4 OR (CASE WHEN pe.manager_id <> '' THEN pe.manager_id ELSE pe.host_manager_id END) = $4)
+			AND ($3 OR pe.id = $4 OR pe.id IN `+under("$4")+`)
 		)
 		SELECT coalesce(c.name, ''), coalesce(p.id::text, ''), coalesce(p.name, ''), coalesce(p.code, ''), coalesce(p.billable, false),
 			e.person_id, e.person_name,
@@ -243,7 +243,7 @@ type AuditPerson struct {
 
 // AuditPeople names everyone in the workspace, for an auditor reading the
 // log. An auditor need not be an admin, and People shows them only their own
-// and their reports'.
+// and that of the people below them.
 func (s *Service) AuditPeople(ctx context.Context, actor Actor) ([]AuditPerson, error) {
 	if !actor.Auditor {
 		return nil, forbidden("only an auditor reads the audit log")
