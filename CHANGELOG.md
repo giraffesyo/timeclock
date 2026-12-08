@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.31.0...timeclock-v0.32.0) (2026-12-08)
+
+
+### Features
+
+* record when each person worked here, across rehires ([#202](https://github.com/giraffesyo/timeclock/issues/202)) ([29dcab6](https://github.com/giraffesyo/timeclock/commit/29dcab65d3886bec033829b7ec10c9c66f4e8f5f))
+
 ## [0.31.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.30.0...timeclock-v0.31.0) (2026-12-08)
 
 
