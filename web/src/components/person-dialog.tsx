@@ -31,6 +31,9 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
   const { settings } = useSession();
   const [draft, setDraft] = useState(() => current(person));
   const set = (patch: Partial<PersonUpdate>) => setDraft((d) => ({ ...d, ...patch }));
+  // Sent only when changed: a name set here stays, and empty follows the directory again.
+  const [name, setName] = useState(person.name);
+  const renamed = name.trim() !== person.name;
 
   // The current manager stays choosable even when inactive or unknown here.
   const managers = people.filter((p) => p.id !== person.id && (p.active || p.id === draft.managerId));
@@ -48,7 +51,12 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
       initialFocus="confirm"
       onConfirm={async () => {
         try {
-          await update.mutateAsync({ id: person.id, ...draft, payrollId: draft.payrollId.trim() });
+          await update.mutateAsync({
+            id: person.id,
+            ...draft,
+            payrollId: draft.payrollId.trim(),
+            ...(renamed ? { name: name.trim() } : {}),
+          });
           onClose();
         } catch {
           // Shown below from update.error; the dialog stays open to fix it.
@@ -56,6 +64,9 @@ export function PersonDialog({ person, people, onClose }: { person: Person; peop
       }}
     >
       <div className="space-y-3">
+        <Field label={t('columns.name')} hint={person.nameSetHere ? t('nameSetHereHint') : t('nameHint')}>
+          <input className={controlClass} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+        </Field>
         <Field label={t('columns.manager')} hint={t('managerHint')}>
           <PersonSelect
             label={t('columns.manager')}

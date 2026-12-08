@@ -398,7 +398,9 @@
       "emailHint": "Their work email. Their time in Toggl is matched by it.",
       "startDate": "Start date",
       "failed": "Couldn't add them."
-    }
+    },
+    "nameHint": "As the directory has it. A name changed here stays, whatever the directory says later.",
+    "nameSetHereHint": "Set here, so the directory doesn't change it. Clear it to follow the directory again from their next sign-in."
   },
   "history": {
     "title": "Changes to payroll data",

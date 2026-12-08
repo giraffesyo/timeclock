@@ -1701,6 +1701,8 @@ export interface components {
             /** @description The local manager override; empty follows the directory. */
             managerOverrideId: string;
             name: string;
+            /** @description An admin set their name in Timeclock, so the host's directory doesn't replace it. */
+            nameSetHere: boolean;
             overtimeExempt: boolean;
             /** @description The person's id in the payroll system, for the export. */
             payrollId: string;
@@ -1741,6 +1743,8 @@ export interface components {
             holidayPay?: boolean | null;
             /** @description Who approves this person's time. Empty defers to the host's directory. */
             managerId: string;
+            /** @description Their name, set here: the host's directory no longer replaces it. Empty follows the directory again, from their next sign-in. Absent or null keeps their name as it is. */
+            name?: string | null;
             overtimeExempt: boolean;
             payrollId: string;
             /**

@@ -1,8 +1,10 @@
 package clock
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/giraffesyo/timeclock/host"
 	"github.com/giraffesyo/timeclock/internal/toggl"
 )
 
@@ -51,6 +53,65 @@ func TestAddFormerPerson(t *testing.T) {
 		if m.Person.ID == cleo.ID {
 			t.Fatal("a former employee isn't on Team")
 		}
+	}
+}
+
+func TestRenamePerson(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	rename := func(who, name string) Person {
+		t.Helper()
+		in := PersonUpdate{Active: true}
+		if who != "boss" {
+			in.ManagerID = "boss"
+		}
+		in.Name = &name
+		p, err := f.UpdatePerson(ctx, f.admin, who, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	// Set here, the name stays when the directory says otherwise.
+	if ada := rename("ada", "  Augusta Ada King  "); ada.Name != "Augusta Ada King" || !ada.NameSetHere {
+		t.Fatalf("renamed ada = %q, set here %v", ada.Name, ada.NameSetHere)
+	}
+	synced, err := f.Sync(ctx, host.Person{ID: "ada", Name: "Ada Lovelace", Email: "ada@example.com", ManagerID: "boss"})
+	if err != nil || synced.Name != "Augusta Ada King" {
+		t.Fatalf("after a sign-in ada is %q, %v", synced.Name, err)
+	}
+	// An update without a name keeps it.
+	kept, err := f.UpdatePerson(ctx, f.admin, "ada", PersonUpdate{Active: true, ManagerID: "boss"})
+	if err != nil || kept.Name != "Augusta Ada King" || !kept.NameSetHere {
+		t.Fatalf("an update without a name: %+v, %v", kept, err)
+	}
+	// Empty follows the directory again, from the next sign-in.
+	if ada := rename("ada", ""); ada.Name != "Augusta Ada King" || ada.NameSetHere {
+		t.Fatalf("cleared ada = %q, set here %v", ada.Name, ada.NameSetHere)
+	}
+	synced, err = f.Sync(ctx, host.Person{ID: "ada", Name: "Ada Lovelace", Email: "ada@example.com", ManagerID: "boss"})
+	if err != nil || synced.Name != "Ada Lovelace" {
+		t.Fatalf("after clearing ada is %q, %v", synced.Name, err)
+	}
+
+	// Only an admin, and within 120 characters.
+	name := "Mine"
+	_, err = f.UpdatePerson(ctx, f.boss, "ada", PersonUpdate{Active: true, ManagerID: "boss", Name: &name})
+	wantProblem(t, err, "forbidden")
+	long := strings.Repeat("x", 121)
+	_, err = f.UpdatePerson(ctx, f.admin, "ada", PersonUpdate{Active: true, ManagerID: "boss", Name: &long})
+	wantProblem(t, err, "validation")
+
+	// A former employee, with no directory, is renamed the same way.
+	former, err := f.AddFormerPerson(ctx, f.admin, FormerPersonInput{Name: "Dmata", Email: "dmata@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	full := "Diego Mata"
+	renamed, err := f.UpdatePerson(ctx, f.admin, former.ID, PersonUpdate{Name: &full})
+	if err != nil || renamed.Name != full || renamed.Active {
+		t.Fatalf("renamed former = %+v, %v", renamed, err)
 	}
 }
 

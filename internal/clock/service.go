@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -143,7 +144,8 @@ const personColumns = `id, name, email, timezone, CASE WHEN manager_id <> '' THE
 	coalesce(holiday_pay, (SELECT holiday_pay FROM settings WHERE settings.workspace_id = people.workspace_id)), time_off_pay,
 	coalesce(time_off_pay, (SELECT time_off_pay FROM settings WHERE settings.workspace_id = people.workspace_id)), start_date,
 	expected_weekly_hours::float8,
-	coalesce(expected_weekly_hours, (SELECT expected_weekly_hours FROM settings WHERE settings.workspace_id = people.workspace_id))::float8`
+	coalesce(expected_weekly_hours, (SELECT expected_weekly_hours FROM settings WHERE settings.workspace_id = people.workspace_id))::float8,
+	name_set_here`
 
 func scanPerson(row pgx.Row) (Person, error) {
 	var p Person
@@ -151,7 +153,7 @@ func scanPerson(row pgx.Row) (Person, error) {
 	err := row.Scan(&p.ID, &p.Name, &p.Email, &p.Timezone, &p.ManagerID, &p.OvertimeExempt, &p.PayrollID, &p.Active, &p.AvatarURL,
 		&p.DirectoryManagerID, &p.ManagerOverrideID, &p.SubmitsTimesheetsOverride, &p.SubmitsTimesheets, &p.HostAdmin, &p.Admin,
 		&p.HolidayPayOverride, &p.HolidayPay, &p.TimeOffPayOverride, &p.TimeOffPay, &start,
-		&p.ExpectedWeeklyHoursOverride, &p.ExpectedWeeklyHours)
+		&p.ExpectedWeeklyHoursOverride, &p.ExpectedWeeklyHours, &p.NameSetHere)
 	if start != nil {
 		d := DateFromTime(*start)
 		p.StartDate = &d
@@ -165,10 +167,13 @@ func scanPerson(row pgx.Row) (Person, error) {
 func (s *Service) Sync(ctx context.Context, hp host.Person) (Actor, error) {
 	p, err := scanPerson(s.pool.QueryRow(ctx, `
 		INSERT INTO people (id, workspace_id, name, email, host_manager_id, avatar_url, host_admin) VALUES ($1, $W, $2, $3, $4, $5, $6)
-		ON CONFLICT (workspace_id, id) DO UPDATE SET name = EXCLUDED.name, email = EXCLUDED.email,
+		ON CONFLICT (workspace_id, id) DO UPDATE SET
+			-- A name an admin set here stays; the directory's doesn't replace it.
+			name = CASE WHEN people.name_set_here THEN people.name ELSE EXCLUDED.name END, email = EXCLUDED.email,
 			host_manager_id = EXCLUDED.host_manager_id, avatar_url = EXCLUDED.avatar_url, host_admin = EXCLUDED.host_admin, updated_at = now()
 		WHERE (people.name, people.email, people.host_manager_id, people.avatar_url, people.host_admin)
-			IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.email, EXCLUDED.host_manager_id, EXCLUDED.avatar_url, EXCLUDED.host_admin)
+			IS DISTINCT FROM (CASE WHEN people.name_set_here THEN people.name ELSE EXCLUDED.name END,
+				EXCLUDED.email, EXCLUDED.host_manager_id, EXCLUDED.avatar_url, EXCLUDED.host_admin)
 		RETURNING `+personColumns, hp.ID, hp.Name, hp.Email, hp.ManagerID, hp.AvatarURL, hp.Admin))
 	if errors.Is(err, pgx.ErrNoRows) { // nothing changed, so nothing was returned
 		p, err = scanPerson(s.pool.QueryRow(ctx, `SELECT `+personColumns+` FROM people WHERE id = $1 AND workspace_id = $W`, hp.ID))
@@ -303,6 +308,8 @@ type PersonUpdate struct {
 	StartDate *Date `json:"startDate,omitempty" nullable:"true" format:"date" doc:"Their first day: company holidays pay them from then, and pay periods that end before it don't expect a timesheet. Absent or null sets none."`
 	// ExpectedWeeklyHours is this person's own; absent or null follows the workspace.
 	ExpectedWeeklyHours *float64 `json:"expectedWeeklyHours,omitempty" nullable:"true" minimum:"0" maximum:"168" doc:"Hours a week they're expected to account for, worked or off; 0 expects none. Absent or null follows the workspace's setting."`
+	// Name renames them; absent or null keeps their name.
+	Name *string `json:"name,omitempty" nullable:"true" maxLength:"120" doc:"Their name, set here: the host's directory no longer replaces it. Empty follows the directory again, from their next sign-in. Absent or null keeps their name as it is."`
 }
 
 // UpdatePerson sets a person's manager and payroll details.
@@ -315,6 +322,9 @@ func (s *Service) UpdatePerson(ctx context.Context, actor Actor, id string, in P
 	}
 	if h := in.ExpectedWeeklyHours; h != nil && (*h < 0 || *h > 168) {
 		return Person{}, invalidField("expectedWeeklyHours", "must be from 0 to 168")
+	}
+	if in.Name != nil && len([]rune(strings.TrimSpace(*in.Name))) > 120 {
+		return Person{}, invalidField("name", "at most 120 characters")
 	}
 	var out Person
 	err := s.tx(ctx, id, func(tx querier) error {
@@ -332,12 +342,21 @@ func (s *Service) UpdatePerson(ctx context.Context, actor Actor, id string, in P
 			t := in.StartDate.Time()
 			start = &t
 		}
+		// A new name is set here and stays; empty follows the directory again.
+		var name *string
+		if in.Name != nil {
+			trimmed := strings.TrimSpace(*in.Name)
+			name = &trimmed
+		}
 		out, err = scanPerson(tx.QueryRow(ctx, `UPDATE people SET manager_id = $2, overtime_exempt = $3, payroll_id = $4,
 			active = $5, timezone = $6, submits_timesheets = $7, holiday_pay = $8, time_off_pay = $9, start_date = $10,
-			expected_weekly_hours = $11, updated_at = now()
+			expected_weekly_hours = $11,
+			name = CASE WHEN coalesce($12::text, '') = '' THEN name ELSE $12::text END,
+			name_set_here = CASE WHEN $12::text IS NULL THEN name_set_here ELSE $12::text <> '' END,
+			updated_at = now()
 			WHERE id = $1 AND workspace_id = $W RETURNING `+personColumns,
 			id, in.ManagerID, in.OvertimeExempt, in.PayrollID, in.Active, in.Timezone, in.SubmitsTimesheets, in.HolidayPay, in.TimeOffPay, start,
-			in.ExpectedWeeklyHours))
+			in.ExpectedWeeklyHours, name))
 		if err != nil {
 			return fmt.Errorf("update person: %w", err)
 		}
