@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.33.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.32.0...timeclock-v0.33.0) (2026-12-08)
+
+
+### Features
+
+* hide former employees in the time off report until asked ([#205](https://github.com/giraffesyo/timeclock/issues/205)) ([99f04a3](https://github.com/giraffesyo/timeclock/commit/99f04a32701c2fe005fbc90a0497340318bc953a))
+* let managers see everyone below them ([#204](https://github.com/giraffesyo/timeclock/issues/204)) ([c8db519](https://github.com/giraffesyo/timeclock/commit/c8db519ee8e8099700371a084f0a6c2a283cb682))
+
 ## [0.32.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.31.0...timeclock-v0.32.0) (2026-12-08)
 
 
