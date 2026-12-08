@@ -561,6 +561,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/people/former": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add someone who has left, to keep the time they recorded */
+        post: operations["add-former-person"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/people/sync": {
         parameters: {
             query?: never;
@@ -1303,6 +1320,22 @@ export interface components {
              * @description The rule's problem type.
              */
             type: string;
+        };
+        FormerPersonInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/FormerPersonInput.json
+             */
+            readonly $schema?: string;
+            /** @description Their work email. People are matched by it, such as to their time in Toggl. */
+            email: string;
+            name: string;
+            /**
+             * Format: date
+             * @description Their first day, when known.
+             */
+            startDate?: string | null;
         };
         GoogleStatusBody: {
             /**
@@ -2130,6 +2163,8 @@ export interface components {
             version: string;
         };
         TogglMapping: {
+            /** @description The Toggl user is deactivated: their time is imported, and nothing is ever sent to Toggl for them. Set by Timeclock; ignored in a setup. */
+            historyOnly?: boolean;
             personId: string;
             /** Format: int64 */
             userId: number;
@@ -3681,6 +3716,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PeopleBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "add-former-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormerPersonInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
                 };
             };
             /** @description Error */

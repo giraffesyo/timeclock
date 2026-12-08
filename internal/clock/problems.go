@@ -121,6 +121,12 @@ var (
 		Title:  "Name already used",
 		Doc:    "Another one already has this name.",
 	})
+	ErrPersonExists = Problems.Define(problem.Type{
+		Code:   "person_exists",
+		Status: http.StatusConflict,
+		Title:  "Already in People",
+		Doc:    "Someone in People already has this email, so a former employee can't be added with it.",
+	})
 	ErrManagerLoop = Problems.Define(problem.Type{
 		Code:   "manager_loop",
 		Status: http.StatusUnprocessableEntity,

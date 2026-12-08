@@ -420,10 +420,11 @@ func (t *Toggl) reconcileWindow(ctx context.Context, s *Service, c togglConfig, 
 	if err = away.settle(ctx); err != nil {
 		return 0, err
 	}
-	// Discover completed local entries only for explicitly matched people.
+	// Discover completed local entries only for explicitly matched people, and
+	// never for those whose matches only import: nothing is sent for them.
 	_, err = s.pool.Exec(ctx, `INSERT INTO toggl_entries(workspace_id,entry_id,person_id,baseline,remote)
   SELECT $W,e.id,e.person_id,$2::jsonb,$2::jsonb FROM time_entries e
-  JOIN toggl_people p ON p.workspace_id=e.workspace_id AND p.person_id=e.person_id
+  JOIN toggl_people p ON p.workspace_id=e.workspace_id AND p.person_id=e.person_id AND NOT p.history_only
   JOIN people u ON u.workspace_id=e.workspace_id AND u.id=e.person_id AND u.active
   WHERE e.workspace_id=$W AND e.started_at >= $1 AND e.started_at < $3 AND e.ended_at IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM audit_log a WHERE a.workspace_id=$W
@@ -441,8 +442,12 @@ func (t *Toggl) reconcileWindow(ctx context.Context, s *Service, c togglConfig, 
 	if err != nil {
 		return 0, err
 	}
+	importOnly, err := togglHistoryOnly(ctx, s.pool)
+	if err != nil {
+		return 0, err
+	}
 	for _, l := range links {
-		if err = t.reconcile(ctx, s, c, client, l, people, projectMap); err != nil {
+		if err = t.reconcile(ctx, s, c, client, l, people, projectMap, importOnly[l.person]); err != nil {
 			return 0, err
 		}
 	}
@@ -541,8 +546,12 @@ func (t *Toggl) report(ctx context.Context, s *Service, client *toggl.Client, wo
 	}
 	return nil, errors.New("toggl report is too large")
 }
+// togglPeople maps each matched Toggl user to their person: people still
+// active, and anyone matched to a user deactivated in Toggl, whose history
+// is imported.
 func togglPeople(ctx context.Context, q querier) (map[int64]string, error) {
-	rows, err := q.Query(ctx, `SELECT p.remote_user,p.person_id FROM toggl_people p JOIN people u ON u.workspace_id=p.workspace_id AND u.id=p.person_id WHERE p.workspace_id=$W AND u.active`)
+	rows, err := q.Query(ctx, `SELECT p.remote_user,p.person_id FROM toggl_people p JOIN people u ON u.workspace_id=p.workspace_id AND u.id=p.person_id
+  WHERE p.workspace_id=$W AND (u.active OR p.history_only)`)
 	if err != nil {
 		return nil, err
 	}
@@ -550,6 +559,19 @@ func togglPeople(ctx context.Context, q querier) (map[int64]string, error) {
 	var id int64
 	var person string
 	_, err = pgx.ForEachRow(rows, []any{&id, &person}, func() error { out[id] = person; return nil })
+	return out, err
+}
+
+// togglHistoryOnly is the people matched to a user deactivated in Toggl:
+// their time is imported, and nothing is ever sent to Toggl for them.
+func togglHistoryOnly(ctx context.Context, q querier) (map[string]bool, error) {
+	rows, err := q.Query(ctx, `SELECT person_id FROM toggl_people WHERE workspace_id=$W AND history_only`)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	var person string
+	_, err = pgx.ForEachRow(rows, []any{&person}, func() error { out[person] = true; return nil })
 	return out, err
 }
 func togglProjects(ctx context.Context, q querier) (map[int64]uuid.UUID, error) {
@@ -606,7 +628,7 @@ func (t *Toggl) issue(ctx context.Context, s *Service, id uuid.UUID, issue strin
 	return err
 }
 
-func (t *Toggl) reconcile(ctx context.Context, s *Service, c togglConfig, client *toggl.Client, l togglLink, people map[int64]string, projects map[int64]uuid.UUID) error {
+func (t *Toggl) reconcile(ctx context.Context, s *Service, c togglConfig, client *toggl.Client, l togglLink, people map[int64]string, projects map[int64]uuid.UUID, importOnly bool) error {
 	var user int64
 	for id, p := range people {
 		if p == l.person {
@@ -631,6 +653,11 @@ func (t *Toggl) reconcile(ctx context.Context, s *Service, c togglConfig, client
 		return t.ack(ctx, s.pool, l, local)
 	}
 	localChanged, remoteChanged := !local.equal(l.base), !l.remote.equal(l.base)
+	// A match that only imports never sends anything to Toggl: a change made
+	// in Timeclock stays there, and isn't a conflict either.
+	if localChanged && importOnly {
+		return nil
+	}
 	if localChanged && remoteChanged {
 		return t.issue(ctx, s, l.id, "conflict")
 	}

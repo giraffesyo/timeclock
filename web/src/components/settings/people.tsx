@@ -1,6 +1,6 @@
 import { useErrorMessage } from '@parallelworks/problem/react';
 import { ConfirmModal, Loader, type MenuEntry, type OpenMenu, Table, toast } from '@parallelworks/ui';
-import { RefreshIcon } from '@parallelworks/ui/icons';
+import { AddIcon, RefreshIcon } from '@parallelworks/ui/icons';
 import {
   ListColumns,
   ListDisplayMenu,
@@ -16,6 +16,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { Button } from '@/components/button';
+import { FormerPersonDialog } from '@/components/former-person-dialog';
 import { Empty, ErrorNote, Loading, Panel } from '@/components/page';
 import { PersonIdentity } from '@/components/person-identity';
 import { usePersonMenu } from '@/components/person-menu';
@@ -252,6 +253,7 @@ export function People() {
   const me = useSession();
   // The action waiting to be confirmed.
   const [pending, setPending] = useState<Pending | null>(null);
+  const [addingFormer, setAddingFormer] = useState(false);
 
   const list = people.data ?? [];
   // People who left the list (a sync, another admin) drop out of the selection.
@@ -542,12 +544,21 @@ export function People() {
         actions={
           <>
             <ListDisplayMenu view={view} />
+            <Button size="sm" icon={<AddIcon aria-hidden />} onClick={() => setAddingFormer(true)}>
+              {t('former.add')}
+            </Button>
             <Button size="sm" loading={sync.isPending} icon={<RefreshIcon aria-hidden />} onClick={() => sync.mutate()}>
               {t('sync')}
             </Button>
           </>
         }
       >
+        {addingFormer && (
+          <FormerPersonDialog
+            onClose={() => setAddingFormer(false)}
+            onAdded={(p) => toast.success(t('former.added', { name: p.name }))}
+          />
+        )}
         {sync.isError && <ErrorNote className="m-3" context={t('syncFailed')} error={sync.error} />}
         {sync.isSuccess && (
           <p role="status" className="border-b border-border px-4 py-2 text-sm text-muted-foreground">
