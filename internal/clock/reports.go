@@ -132,7 +132,7 @@ func (s *Service) ProjectReport(ctx context.Context, actor Actor, from, to Date)
 	}
 	rows, err := s.pool.Query(ctx, `
 		WITH e AS (
-			SELECT t.*, pe.name AS person_name,
+			SELECT t.*, pe.name AS person_name, pe.active AS person_active,
 				($1::timestamp AT TIME ZONE coalesce(nullif(pe.timezone, ''), $5)) AS lo,
 				($2::timestamp AT TIME ZONE coalesce(nullif(pe.timezone, ''), $5)) AS hi
 			FROM time_entries t JOIN people pe ON pe.id = t.person_id AND pe.workspace_id = t.workspace_id
@@ -140,14 +140,14 @@ func (s *Service) ProjectReport(ctx context.Context, actor Actor, from, to Date)
 			AND ($3 OR pe.id = $4 OR pe.id IN `+under("$4")+`)
 		)
 		SELECT coalesce(c.name, ''), coalesce(p.id::text, ''), coalesce(p.name, ''), coalesce(p.code, ''), coalesce(p.billable, false),
-			e.person_id, e.person_name,
+			e.person_id, e.person_name, e.person_active,
 			extract(epoch FROM sum(least(e.ended_at, e.hi, $6) - greatest(e.started_at, e.lo)))::float8
 		FROM e
 		LEFT JOIN projects p ON p.id = e.project_id
 		LEFT JOIN customers c ON c.id = p.customer_id
 		-- Planned time counts only as it passes.
 		WHERE e.started_at < least(e.hi, $6) AND e.ended_at > e.lo
-		GROUP BY c.name, p.id, p.name, p.code, p.billable, e.person_id, e.person_name
+		GROUP BY c.name, p.id, p.name, p.code, p.billable, e.person_id, e.person_name, e.person_active
 		ORDER BY lower(coalesce(c.name, '')), lower(coalesce(p.name, '')), lower(e.person_name)`,
 		from.Time(), to.AddDays(1).Time(), actor.Admin, actor.ID, cfg.Timezone, s.now())
 	if err != nil {
@@ -156,7 +156,7 @@ func (s *Service) ProjectReport(ctx context.Context, actor Actor, from, to Date)
 	out := []ProjectHours{}
 	var h ProjectHours
 	var seconds float64
-	if _, err := pgx.ForEachRow(rows, []any{&h.CustomerName, &h.ProjectID, &h.ProjectName, &h.ProjectCode, &h.Billable, &h.PersonID, &h.PersonName, &seconds}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&h.CustomerName, &h.ProjectID, &h.ProjectName, &h.ProjectCode, &h.Billable, &h.PersonID, &h.PersonName, &h.Active, &seconds}, func() error {
 		h.Hours = Hours(time.Duration(seconds * float64(time.Second)))
 		out = append(out, h)
 		return nil

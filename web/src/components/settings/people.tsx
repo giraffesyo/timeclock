@@ -4,6 +4,7 @@ import { AddIcon, RefreshIcon } from '@parallelworks/ui/icons';
 import {
   ListColumns,
   ListDisplayMenu,
+  ListFilterMenu,
   ListRow,
   ListRowActionsProvider,
   type ListView,
@@ -194,7 +195,8 @@ function PersonRow({
       selected={selected}
       selectionActive={selectionActive}
       onRowSelect={(e) => onSelect(e.shiftKey)}
-      className={person.active ? undefined : 'text-muted-foreground'}
+      // Someone no longer here is dimmed, so the eye lands on who is.
+      className={person.active ? undefined : 'opacity-60'}
       leading={
         <Table.Item className="w-8 py-1.5">
           <RowSelectCheckbox
@@ -226,6 +228,7 @@ export function People() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [last, setLast] = useState<string | null>(null);
   const personMenu = usePersonMenu();
+  const formerCount = (people.data ?? []).filter((p) => !p.active).length;
   const view = useListView<Person>({
     storageKey: 'timeclock.settings.people',
     columns: [
@@ -245,16 +248,26 @@ export function People() {
       { key: 'payrollId', label: t('columns.payrollId'), priority: 'low' },
       { key: 'active', label: t('columns.active'), priority: 'medium' },
     ],
+    // Former employees are hidden until the filter asks for them, as archived projects are.
+    facets: [
+      {
+        key: 'former',
+        label: t('former.filter'),
+        options: [{ value: 'show', label: t('former.show', { count: formerCount }) }],
+        matches: () => true,
+      },
+    ],
     defaultShowColumnHeaders: true,
   });
+  const showFormer = (view.filters.former?.length ?? 0) > 0;
   const admins = useSetAdmins();
   const me = useSession();
   // The action waiting to be confirmed.
   const [pending, setPending] = useState<Pending | null>(null);
   const [addingFormer, setAddingFormer] = useState(false);
 
-  const list = people.data ?? [];
-  // People who left the list (a sync, another admin) drop out of the selection.
+  const list = (people.data ?? []).filter((p) => showFormer || p.active);
+  // People who left the list, or are hidden from it, (a sync, another admin) drop out of the selection.
   const chosen = list.filter((p) => selected.has(p.id));
 
   const select = (id: string, range: boolean) => {
@@ -541,6 +554,7 @@ export function People() {
         title={t('title')}
         actions={
           <>
+            {formerCount > 0 && <ListFilterMenu view={view} />}
             <ListDisplayMenu view={view} />
             <Button size="sm" icon={<AddIcon aria-hidden />} onClick={() => setAddingFormer(true)}>
               {t('former.add')}
@@ -569,6 +583,8 @@ export function People() {
           <Loading />
         ) : people.data.length === 0 ? (
           <Empty>{t('empty')}</Empty>
+        ) : list.length === 0 ? (
+          <Empty>{t('former.onlyFormer')}</Empty>
         ) : (
           // Not every browser turns the menu keys into a contextmenu event: send the row one.
           // biome-ignore lint/a11y/noStaticElementInteractions: forwards the menu keys to the focused row
@@ -626,7 +642,7 @@ export function People() {
                   </Table.Header>
                 )}
                 {view.showColumnHeaders && <ListColumns view={view} />}
-                {people.data.map((p) => (
+                {list.map((p) => (
                   <PersonRow
                     key={p.id}
                     person={p}

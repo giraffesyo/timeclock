@@ -125,7 +125,8 @@
     "billable": "Billable",
     "notBillable": "Not billable",
     "noCustomer": "No customer",
-    "total": "Total"
+    "total": "Total",
+    "emptyActive": "Only former employees recorded time in this range. Show them to see theirs."
   },
   "timeOff": {
     "previousYear": "Previous year",
@@ -136,9 +137,6 @@
     "scopeReports": "Your time off and that of everyone who reports to you, directly or through others, by type, for anyone who took some in the year shown.",
     "loadFailed": "Couldn't load the time off report.",
     "empty": "No time off was recorded in {year}.",
-    "inactive": "Inactive",
-    "showFormer": "Show former employees",
-    "formerCount": "{count, plural, one {# former employee} other {# former employees}}",
     "emptyActive": "Only former employees took time off in {year}. Show them to see theirs.",
     "columns": {
       "person": "Person",
@@ -148,5 +146,10 @@
       "totals": "Total"
     },
     "hint": "Hours taken by type: approved, or recorded where no approval is needed, up to today. Booked ahead is approved for later in the year, and pending waits for a decision. Rejected time off isn't counted."
+  },
+  "former": {
+    "show": "Show former employees",
+    "count": "{count, plural, one {# former employee} other {# former employees}}",
+    "inactive": "Inactive"
   }
 }

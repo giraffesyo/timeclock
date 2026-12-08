@@ -6,12 +6,10 @@ import { Button, buttonClass } from '@/components/button';
 import { Hours } from '@/components/hours';
 import { Empty, ErrorNote, Loading, Panel, Refreshing } from '@/components/page';
 import { PersonIdentity } from '@/components/person-identity';
-import { Switch } from '@/components/settings/switch';
-import { Chip } from '@/components/status';
 import { cn } from '@/lib/cn';
 import { type TimeOffTotals, usePeople, useTimeOffReport, useTimeOffTypes } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import { ReportTable, rowLine, td, tdNum, th, thNum } from './shared';
+import { FormerChip, FormerSwitch, formerRow, ReportTable, rowLine, td, tdNum, th, thNum } from './shared';
 
 interface PersonRow {
   id: string;
@@ -121,13 +119,7 @@ export function TimeOffReport({
               </Button>
             )}
           </div>
-          {formerCount > 0 && (
-            // biome-ignore lint/a11y/noLabelWithoutControl: the switch is the control, and names itself
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <Switch value={former} onChange={onFormer} label={t('showFormer')} />
-              {t('formerCount', { count: formerCount })}
-            </label>
-          )}
+          <FormerSwitch count={formerCount} value={former} onChange={onFormer} />
           <a
             href={apiUrl('/reports/time-off.csv', { from, to, former: former ? undefined : 'false' })}
             download
@@ -177,11 +169,11 @@ export function TimeOffReport({
                 {list.map((p) => (
                   // Centered: the name's profile button is taller than a line of text.
                   // Someone no longer here is dimmed, so the eye lands on who is.
-                  <tr key={p.id} className={cn(rowLine, '[&>*]:align-middle', !p.active && 'opacity-60')}>
+                  <tr key={p.id} className={cn(rowLine, '[&>*]:align-middle', !p.active && formerRow)}>
                     <th scope="row" className={`${td} min-w-44 text-left font-normal`}>
                       <span className="flex flex-wrap items-center gap-2">
                         {who(p.id, p.name)}
-                        {!p.active && <Chip tone="neutral">{t('inactive')}</Chip>}
+                        {!p.active && <FormerChip />}
                       </span>
                     </th>
                     {columns.map((c) => (

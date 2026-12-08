@@ -1,5 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+import { Switch } from '@/components/settings/switch';
+import { Chip } from '@/components/status';
 import type { Day } from '@/lib/time';
 
 /** A report's table: dense, and scrolling sideways inside its panel on a narrow screen. */
@@ -38,4 +41,34 @@ export function TimesheetLink({
       {children}
     </Link>
   );
+}
+
+/** A former employee's row, dimmed so the eye lands on who is still here. */
+export const formerRow = 'opacity-60';
+
+/** Shows or hides former employees in a report: a switch, with how many there are. Nothing when there are none. */
+export function FormerSwitch({
+  count,
+  value,
+  onChange,
+}: {
+  count: number;
+  value: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const t = useTranslations('reports.former');
+  if (count === 0) return null;
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the switch is the control, and names itself
+    <label className="flex h-8 cursor-pointer items-center gap-2 text-sm">
+      <Switch value={value} onChange={onChange} label={t('show')} />
+      {t('count', { count })}
+    </label>
+  );
+}
+
+/** Marks someone no longer active, beside their name. */
+export function FormerChip() {
+  const t = useTranslations('reports.former');
+  return <Chip tone="neutral">{t('inactive')}</Chip>;
 }

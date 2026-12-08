@@ -56,7 +56,8 @@ export function Panel({
       {(title || actions) && (
         <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-1.5">
           <h2 className="text-sm font-medium">{title}</h2>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {/* On a narrow screen the actions wrap rather than run off the panel's edge. */}
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
       <div className={cn(!flush && 'p-4', bodyClassName)}>{children}</div>

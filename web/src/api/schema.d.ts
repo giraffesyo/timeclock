@@ -1829,6 +1829,8 @@ export interface components {
             name: string;
         };
         ProjectHours: {
+            /** @description Someone no longer active still shows for the time they recorded. */
+            active: boolean;
             billable: boolean;
             customerName: string;
             /** Format: double */
@@ -4173,10 +4175,10 @@ export interface operations {
     "project-report": {
         parameters: {
             query: {
-                /** @description Whose. Defaults to the caller. */
-                person?: string;
                 from: string;
                 to: string;
+                /** @description Include people who are no longer active. Absent includes them. */
+                former?: boolean;
             };
             header?: never;
             path?: never;
@@ -4207,10 +4209,10 @@ export interface operations {
     "project-export": {
         parameters: {
             query: {
-                /** @description Whose. Defaults to the caller. */
-                person?: string;
                 from: string;
                 to: string;
+                /** @description Include people who are no longer active. Absent includes them. */
+                former?: boolean;
             };
             header?: never;
             path?: never;

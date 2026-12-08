@@ -348,5 +348,6 @@ type ProjectHours struct {
 	Billable     bool    `json:"billable"`
 	PersonID     string  `json:"personId"`
 	PersonName   string  `json:"personName"`
+	Active       bool    `json:"active" doc:"Someone no longer active still shows for the time they recorded."`
 	Hours        float64 `json:"hours"`
 }

@@ -25,7 +25,7 @@ interface Search {
   by?: 'person';
   /** The calendar year the time off report shows; absent is this year. */
   year?: number;
-  /** The time off report shows people who are no longer active. */
+  /** The project and time off reports show people who are no longer active. */
   former?: boolean;
 }
 
@@ -64,6 +64,9 @@ function ReportsPage() {
   const tab = search.tab && allowed.includes(search.tab) ? search.tab : (allowed[0] ?? 'projects');
 
   const setDay = (next: Day | undefined) => navigate({ search: (prev) => ({ ...prev, day: next }), replace: true });
+  // Shown or not, former employees stay that way from one report to the next.
+  const setFormer = (on: boolean) =>
+    navigate({ search: (prev) => ({ ...prev, former: on || undefined }), replace: true });
 
   return (
     <Page wide title={t('title')}>
@@ -103,6 +106,8 @@ function ReportsPage() {
           onByPerson={(on) =>
             navigate({ search: (prev) => ({ ...prev, by: on ? 'person' : undefined }), replace: true })
           }
+          former={!!search.former}
+          onFormer={setFormer}
         />
       )}
       {tab === 'timeOff' && (
@@ -110,7 +115,7 @@ function ReportsPage() {
           year={search.year}
           onYear={(year) => navigate({ search: (prev) => ({ ...prev, year }), replace: true })}
           former={!!search.former}
-          onFormer={(on) => navigate({ search: (prev) => ({ ...prev, former: on || undefined }), replace: true })}
+          onFormer={setFormer}
         />
       )}
       {tab === 'history' && <History />}
