@@ -4243,10 +4243,10 @@ export interface operations {
     "time-off-report": {
         parameters: {
             query: {
-                /** @description Whose. Defaults to the caller. */
-                person?: string;
                 from: string;
                 to: string;
+                /** @description Include people who are no longer active. Absent includes them. */
+                former?: boolean;
             };
             header?: never;
             path?: never;
@@ -4277,10 +4277,10 @@ export interface operations {
     "time-off-export": {
         parameters: {
             query: {
-                /** @description Whose. Defaults to the caller. */
-                person?: string;
                 from: string;
                 to: string;
+                /** @description Include people who are no longer active. Absent includes them. */
+                former?: boolean;
             };
             header?: never;
             path?: never;

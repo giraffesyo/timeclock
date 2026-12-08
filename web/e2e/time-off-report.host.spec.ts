@@ -30,7 +30,7 @@ for (const mobile of [false, true]) {
     if (mobile) await admin.setViewportSize({ width: 390, height: 844 });
     const shot = async (name: string) => {
       const path = testInfo.outputPath(`${name}.png`);
-      await admin.screenshot({ path });
+      await admin.screenshot({ path, animations: 'disabled' });
       await testInfo.attach(name, { path, contentType: 'image/png' });
     };
 
@@ -64,6 +64,31 @@ for (const mobile of [false, true]) {
     await expect(admin.getByRole('main')).toContainText(`No time off was recorded in ${year + 1}.`);
     await admin.getByRole('button', { name: 'Previous year' }).click();
     const table = admin.getByRole('table');
+    const row = (name: string) => table.getByRole('row').filter({ hasText: name });
+
+    // Bob has left, so he and his types' columns are hidden until asked for.
+    await expect(admin.getByRole('main')).toContainText('1 former employee');
+    await expect(table.getByRole('columnheader')).toHaveText([
+      'Person',
+      'Vacation',
+      'Total taken',
+      'Booked ahead',
+      'Pending',
+    ]);
+    await expect(row(adaPerson.name).getByRole('cell')).toHaveText(['16.00', '16.00', '0.00', '0.00']);
+    await expect(row(bobPerson.name)).toHaveCount(0);
+    await expect(table.locator('tfoot').getByRole('cell')).toHaveText(['16.00', '16.00', '0.00', '0.00']);
+    const exportLink = admin.getByRole('link', { name: 'Export CSV' });
+    await expect(exportLink).toHaveAttribute('href', /former=false/);
+    await shot(`Time off report ${device}`);
+
+    // Shown, Bob is dimmed and marked inactive.
+    const showFormer = admin.getByRole('switch', { name: 'Show former employees' });
+    await expect(showFormer).not.toBeChecked();
+    // Its words turn it on too.
+    await admin.getByText('1 former employee', { exact: true }).click();
+    await expect(admin).toHaveURL(/former=true/);
+    await expect(showFormer).toBeChecked();
     await expect(table.getByRole('columnheader')).toHaveText([
       'Person',
       'Vacation',
@@ -73,10 +98,11 @@ for (const mobile of [false, true]) {
       'Booked ahead',
       'Pending',
     ]);
-    const row = (name: string) => table.getByRole('row').filter({ hasText: name });
     await expect(row(adaPerson.name).getByRole('cell')).toHaveText(['16.00', '0.00', '0.00', '16.00', '0.00', '0.00']);
     await expect(row(bobPerson.name).getByRole('cell')).toHaveText(['0.00', '4.00', '8.00', '12.00', '0.00', '0.00']);
     await expect(row(bobPerson.name)).toContainText('Inactive');
+    await expect(row(bobPerson.name)).toHaveClass(/opacity-60/);
+    await expect(row(adaPerson.name)).not.toHaveClass(/opacity-60/);
     await expect(table.locator('tfoot').getByRole('cell')).toHaveText([
       '16.00',
       '4.00',
@@ -85,16 +111,26 @@ for (const mobile of [false, true]) {
       '0.00',
       '0.00',
     ]);
-    await shot(`Time off report ${device}`);
+    await expect(exportLink).not.toHaveAttribute('href', /former=/);
+    await shot(`Time off report with former employees ${device}`);
 
-    // The export is a row per person and a column per type.
-    const csv = await (
-      await admin.request.get(`/timeclock/api/v1/reports/time-off.csv?from=${year}-01-01&to=${year}-12-31`)
-    ).text();
-    expect(csv.trim().split('\n')).toEqual([
+    // The export is a row per person and a column per type, with or without former employees.
+    const csv = async (query: string) =>
+      (
+        await (
+          await admin.request.get(`/timeclock/api/v1/reports/time-off.csv?from=${year}-01-01&to=${year}-12-31${query}`)
+        ).text()
+      )
+        .trim()
+        .split('\n');
+    expect(await csv('')).toEqual([
       'person,Vacation,Sick,Extended leave,booked ahead,pending',
       `${adaPerson.name},16.00,0.00,0.00,0.00,0.00`,
       `${bobPerson.name},0.00,4.00,8.00,0.00,0.00`,
+    ]);
+    expect(await csv('&former=false')).toEqual([
+      'person,Vacation,booked ahead,pending',
+      `${adaPerson.name},16.00,0.00,0.00`,
     ]);
 
     // Someone who isn't a manager sees only their own, through the API; the tab isn't theirs.

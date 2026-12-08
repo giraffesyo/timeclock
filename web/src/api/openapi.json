@@ -5788,16 +5788,6 @@
         "operationId": "time-off-report",
         "parameters": [
           {
-            "description": "Whose. Defaults to the caller.",
-            "explode": false,
-            "in": "query",
-            "name": "person",
-            "schema": {
-              "description": "Whose. Defaults to the caller.",
-              "type": "string"
-            }
-          },
-          {
             "explode": false,
             "in": "query",
             "name": "from",
@@ -5815,6 +5805,17 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "description": "Include people who are no longer active. Absent includes them.",
+            "explode": false,
+            "in": "query",
+            "name": "former",
+            "schema": {
+              "default": true,
+              "description": "Include people who are no longer active. Absent includes them.",
+              "type": "boolean"
             }
           }
         ],
@@ -5851,16 +5852,6 @@
         "operationId": "time-off-export",
         "parameters": [
           {
-            "description": "Whose. Defaults to the caller.",
-            "explode": false,
-            "in": "query",
-            "name": "person",
-            "schema": {
-              "description": "Whose. Defaults to the caller.",
-              "type": "string"
-            }
-          },
-          {
             "explode": false,
             "in": "query",
             "name": "from",
@@ -5878,6 +5869,17 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "description": "Include people who are no longer active. Absent includes them.",
+            "explode": false,
+            "in": "query",
+            "name": "former",
+            "schema": {
+              "default": true,
+              "description": "Include people who are no longer active. Absent includes them.",
+              "type": "boolean"
             }
           }
         ],

@@ -25,6 +25,8 @@ interface Search {
   by?: 'person';
   /** The calendar year the time off report shows; absent is this year. */
   year?: number;
+  /** The time off report shows people who are no longer active. */
+  former?: boolean;
 }
 
 const day = (v: unknown): Day | undefined => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
@@ -40,6 +42,7 @@ export const Route = createFileRoute('/reports')({
       to: day(s.to),
       by: s.by === 'person' ? 'person' : undefined,
       year: Number.isInteger(year) && year >= 1000 && year <= 9999 ? year : undefined,
+      former: s.former === true || s.former === 'true' ? true : undefined,
     };
   },
 });
@@ -106,6 +109,8 @@ function ReportsPage() {
         <TimeOffReport
           year={search.year}
           onYear={(year) => navigate({ search: (prev) => ({ ...prev, year }), replace: true })}
+          former={!!search.former}
+          onFormer={(on) => navigate({ search: (prev) => ({ ...prev, former: on || undefined }), replace: true })}
         />
       )}
       {tab === 'history' && <History />}

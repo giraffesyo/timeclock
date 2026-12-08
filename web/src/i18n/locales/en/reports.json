@@ -137,6 +137,9 @@
     "loadFailed": "Couldn't load the time off report.",
     "empty": "No time off was recorded in {year}.",
     "inactive": "Inactive",
+    "showFormer": "Show former employees",
+    "formerCount": "{count, plural, one {# former employee} other {# former employees}}",
+    "emptyActive": "Only former employees took time off in {year}. Show them to see theirs.",
     "columns": {
       "person": "Person",
       "total": "Total taken",
