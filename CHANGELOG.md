@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.31.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.30.0...timeclock-v0.31.0) (2026-12-08)
+
+
+### Features
+
+* import former employees' time from Toggl, and rename people ([#201](https://github.com/giraffesyo/timeclock/issues/201)) ([62cc262](https://github.com/giraffesyo/timeclock/commit/62cc2628423586f94a255d1b66c38b599d4ae779))
+* report each person's time off over a year ([#200](https://github.com/giraffesyo/timeclock/issues/200)) ([3071cbb](https://github.com/giraffesyo/timeclock/commit/3071cbb94e5c6f165816eadc99bdfde59749eab6))
+
+
+### Bug Fixes
+
+* show who is clocked in now on every Team pay period ([#199](https://github.com/giraffesyo/timeclock/issues/199)) ([6c17278](https://github.com/giraffesyo/timeclock/commit/6c17278d51ee85c97cc42a5870f4707362181c17))
+
 ## [0.30.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.29.0...timeclock-v0.30.0) (2026-12-07)
 
 
