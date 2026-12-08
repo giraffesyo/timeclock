@@ -25,7 +25,6 @@
     "approve": "Approve",
     "sendBack": "Send back",
     "own": "Yours: your manager or an admin decides it.",
-    "theirManager": "Their manager decides it.",
     "sentBackNote": "Sent back: {note}",
     "noMatch": "No one in this pay period matches the filter.",
     "short": "{hours} h short",

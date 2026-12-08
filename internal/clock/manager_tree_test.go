@@ -3,14 +3,15 @@ package clock
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/parallelworks/foundation/problem"
 
 	"github.com/giraffesyo/timeclock/host"
 )
 
-// A manager sees the time of everyone below them, however far down; only a
-// person's own manager (or an admin) changes or decides it.
+// A manager sees, changes and decides the time of everyone below them,
+// however far down, as a person's own manager does.
 func TestManagersSeeTheirWholeTree(t *testing.T) {
 	f := newFixture(t)
 	f.settings(func(s *Settings) { s.RequireProject, s.ApproveTimeOff = false, true })
@@ -111,43 +112,56 @@ func TestManagersSeeTheirWholeTree(t *testing.T) {
 		t.Errorf("boss's overview for Sep 29 = %v h, %v; want dee's 8", total, err)
 	}
 
-	// Changing and deciding stay with dee's own manager, cy.
-	end := f.time("2026-09-30 17:00")
-	for _, a := range []Actor{f.boss, f.ada} {
-		_, err := f.CreateEntry(ctx, a, EntryInput{PersonID: "dee", StartedAt: f.time("2026-09-30 09:00"), EndedAt: &end})
-		if !problem.Denied(err) {
+	// Any manager above dee, however far up, changes and decides dee's time,
+	// as cy, dee's own manager, does.
+	for i, a := range []Actor{f.boss, f.ada, cy} {
+		start := f.time("2026-09-30 09:00").Add(time.Duration(i) * time.Hour)
+		end := start.Add(time.Hour)
+		if _, err := f.CreateEntry(ctx, a, EntryInput{PersonID: "dee", StartedAt: start, EndedAt: &end}); err != nil {
 			t.Errorf("%s recording dee's time: %v", a.ID, err)
 		}
-		_, err = f.RequestTimeOff(ctx, a, TimeOffInput{PersonID: "dee", Kind: "vacation", From: day(t, "2026-10-07"), To: day(t, "2026-10-07"), Hours: 8})
-		if !problem.Denied(err) {
-			t.Errorf("%s recording dee's time off: %v", a.ID, err)
-		}
-		if _, err := f.Submit(ctx, a, "dee", day(t, "2026-09-29")); !problem.Denied(err) {
-			t.Errorf("%s submitting dee's timesheet: %v", a.ID, err)
-		}
-		if _, err := f.DecideTimeOff(ctx, a, off[0].ID, true, ""); !problem.Denied(err) {
-			t.Errorf("%s deciding dee's time off: %v", a.ID, err)
-		}
 		pending, err := f.PendingTimeOff(ctx, a)
-		if err != nil || slices.ContainsFunc(pending, func(o TimeOff) bool { return o.PersonID == "dee" }) {
-			t.Errorf("dee's time off waits for %s: %v", a.ID, err)
+		if err != nil || !slices.ContainsFunc(pending, func(o TimeOff) bool { return o.PersonID == "dee" }) {
+			t.Errorf("dee's time off doesn't wait for %s: %v", a.ID, err)
 		}
 	}
-	if _, err := f.CreateEntry(ctx, cy, EntryInput{PersonID: "dee", StartedAt: f.time("2026-09-30 09:00"), EndedAt: &end}); err != nil {
-		t.Errorf("cy recording dee's time: %v", err)
+	if _, err := f.RequestTimeOff(ctx, f.boss, TimeOffInput{PersonID: "dee", Kind: "vacation", From: day(t, "2026-10-07"), To: day(t, "2026-10-07"), Hours: 8}); err != nil {
+		t.Errorf("boss recording dee's time off: %v", err)
+	}
+	if _, err := f.DecideTimeOff(ctx, f.boss, off[0].ID, true, ""); err != nil {
+		t.Errorf("boss deciding dee's time off: %v", err)
 	}
 	f.at("2026-10-12 09:00")
-	sum, err := f.Submit(ctx, dee, "", day(t, "2026-09-29"))
+	sum, err := f.Submit(ctx, f.ada, "dee", day(t, "2026-09-29"))
+	if err != nil {
+		t.Fatalf("ada submitting dee's timesheet: %v", err)
+	}
+	if _, err := f.Decide(ctx, f.boss, sum.Timesheet.ID, true, ""); err != nil {
+		t.Errorf("boss approving dee's timesheet: %v", err)
+	}
+	if _, err := f.Reopen(ctx, f.ada, sum.Timesheet.ID, "Fix it"); err != nil {
+		t.Errorf("ada sending back dee's timesheet: %v", err)
+	}
+
+	// Still not from outside the tree, nor up it, and nobody approves their own.
+	if _, err := f.Submit(ctx, dee, "", day(t, "2026-09-29")); err != nil {
+		t.Fatal(err)
+	}
+	sheet, err := f.Summary(ctx, dee, "", day(t, "2026-09-29"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Decide(ctx, f.boss, sum.Timesheet.ID, true, ""); !problem.Denied(err) {
-		t.Errorf("boss deciding dee's timesheet: %v", err)
+	end := f.time("2026-10-01 10:00")
+	_, err = f.CreateEntry(ctx, eve, EntryInput{PersonID: "dee", StartedAt: f.time("2026-10-01 09:00"), EndedAt: &end})
+	wantProblem(t, err, "not_found")
+	_, err = f.Decide(ctx, eve, sheet.Timesheet.ID, true, "")
+	wantProblem(t, err, "not_found")
+	_, err = f.CreateEntry(ctx, dee, EntryInput{PersonID: "cy", StartedAt: f.time("2026-10-01 09:00"), EndedAt: &end})
+	wantProblem(t, err, "not_found")
+	if _, err := f.Decide(ctx, dee, sheet.Timesheet.ID, true, ""); !problem.Denied(err) {
+		t.Errorf("dee approving their own timesheet: %v", err)
 	}
-	if _, err := f.Decide(ctx, cy, sum.Timesheet.ID, true, ""); err != nil {
-		t.Errorf("cy deciding dee's timesheet: %v", err)
-	}
-	if _, err := f.Reopen(ctx, f.ada, sum.Timesheet.ID, "Fix it"); !problem.Denied(err) {
-		t.Errorf("ada sending back dee's timesheet: %v", err)
+	if pending, err := f.PendingTimeOff(ctx, eve); err != nil || len(pending) != 0 {
+		t.Errorf("eve's pending time off = %+v, %v", pending, err)
 	}
 }

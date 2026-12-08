@@ -56,7 +56,7 @@ function useHint(summary: PeriodSummary, s: Standing): string {
   const t = useTranslations('timesheet.hint');
   const { admin } = useSession();
   const name = summary.person.name;
-  if (!s.writer && !s.locked) return summary.person.active ? t('viewOnly', { name }) : t('inactive', { name });
+  if (!s.writer && !s.locked) return t('inactive', { name });
   switch (s.status) {
     case 'submitted':
       return s.own ? t('submittedOwn') : s.decider ? t('submittedDecider', { name }) : t('submittedViewer');
