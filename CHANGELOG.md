@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.33.0...timeclock-v0.34.0) (2026-12-08)
+
+
+### Features
+
+* hide former employees on People and in the project report too ([#207](https://github.com/giraffesyo/timeclock/issues/207)) ([fba9639](https://github.com/giraffesyo/timeclock/commit/fba963951621528e2e9be1e8f74f384fa73cae62))
+* let managers decide for everyone below them ([#208](https://github.com/giraffesyo/timeclock/issues/208)) ([4d30f0a](https://github.com/giraffesyo/timeclock/commit/4d30f0adaccd7f4a76f514a3bd019a1082330391))
+
 ## [0.33.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.32.0...timeclock-v0.33.0) (2026-12-08)
 
 
