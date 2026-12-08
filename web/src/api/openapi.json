@@ -2510,6 +2510,33 @@
         ],
         "type": "object"
       },
+      "TimeOffBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/TimeOffBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TimeOffTotals"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
       "TimeOffInput": {
         "additionalProperties": false,
         "properties": {
@@ -2594,6 +2621,63 @@
         },
         "required": [
           "timeOff"
+        ],
+        "type": "object"
+      },
+      "TimeOffTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "description": "Someone no longer active still shows for the time off they took.",
+            "type": "boolean"
+          },
+          "booked": {
+            "description": "Hours approved on days after today.",
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "description": "How payroll pays the type: vacation is PTO; separate is outside the payroll export.",
+            "enum": [
+              "vacation",
+              "sick",
+              "separate"
+            ],
+            "type": "string"
+          },
+          "pending": {
+            "description": "Hours waiting for a decision.",
+            "format": "double",
+            "type": "number"
+          },
+          "personId": {
+            "type": "string"
+          },
+          "personName": {
+            "type": "string"
+          },
+          "taken": {
+            "description": "Hours approved, or recorded where no approval is needed, on days up to today.",
+            "format": "double",
+            "type": "number"
+          },
+          "typeId": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "personName",
+          "active",
+          "typeId",
+          "typeName",
+          "kind",
+          "taken",
+          "booked",
+          "pending"
         ],
         "type": "object"
       },
@@ -5654,6 +5738,145 @@
           }
         },
         "summary": "Hours by customer, project and person, as a file",
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
+    "/api/v1/reports/time-off": {
+      "get": {
+        "operationId": "time-off-report",
+        "parameters": [
+          {
+            "description": "Whose. Defaults to the caller.",
+            "explode": false,
+            "in": "query",
+            "name": "person",
+            "schema": {
+              "description": "Whose. Defaults to the caller.",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeOffBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Time off by person and type over a range of days",
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
+    "/api/v1/reports/time-off.csv": {
+      "get": {
+        "operationId": "time-off-export",
+        "parameters": [
+          {
+            "description": "Whose. Defaults to the caller.",
+            "explode": false,
+            "in": "query",
+            "name": "person",
+            "schema": {
+              "description": "Whose. Defaults to the caller.",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "contentEncoding": "base64",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Time off by person and type, as a file",
         "tags": [
           "Reports"
         ]
