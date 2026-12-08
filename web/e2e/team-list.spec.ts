@@ -154,3 +154,39 @@ for (const mobile of [false, true]) {
     await expect(page).toHaveURL(new RegExp(`/timesheet\\?.*person=${other.id}`));
   });
 }
+
+for (const mobile of [false, true]) {
+  const device = mobile ? 'mobile' : 'desktop';
+  test(`who is clocked in now reads the same in every pay period on ${device}`, async ({
+    me,
+    someone,
+    manages,
+  }, testInfo) => {
+    const boss = await someone('boss');
+    const other = await someone('ben');
+    await manages(boss, me, other);
+    // Clocked in this morning, in the current period only.
+    await me.api.clockInAgo('Acme / Platform', 30);
+
+    const page = boss.page;
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+    const row = (p: { name: string }) => page.getByRole('row').filter({ hasText: p.name });
+    await page.goto('/team');
+    await expect(row(me)).toContainText('Clocked in');
+    await expect(row(other)).not.toContainText('Clocked in');
+
+    // Two periods back, before the clock started, it still says who is on now.
+    for (let back = 0; back < 2; back++) {
+      const shown = page.url();
+      await page.getByRole('button', { name: 'Previous pay period' }).click();
+      await expect(page).not.toHaveURL(shown);
+    }
+    await expect(row(me)).toContainText('Clocked in');
+    await expect(row(other)).not.toContainText('Clocked in');
+    await page.screenshot({ path: `/tmp/timeclock-team-clocked-in-past-${device}.png` });
+    await testInfo.attach(`Team clocked in, earlier period ${device}`, {
+      path: `/tmp/timeclock-team-clocked-in-past-${device}.png`,
+      contentType: 'image/png',
+    });
+  });
+}

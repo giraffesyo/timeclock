@@ -21,7 +21,7 @@ import { usePersonMenu } from '@/components/person-menu';
 import { SheetStatus } from '@/components/status';
 import { useHoursText } from '@/components/time-off/runs';
 import { TOOLTIP_ID } from '@/components/tooltip';
-import { type PeriodSummary, type Person, useDecideTimesheet } from '@/lib/queries';
+import { type PeriodSummary, type Person, useActivity, useDecideTimesheet } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { DecisionDialog } from './decision-dialog';
 
@@ -95,12 +95,15 @@ function TeamRow({
   member: m,
   people,
   view,
+  clockedIn,
   onDecide,
 }: {
   member: PeriodSummary;
   /** Everyone the profile cards can name, such as a person's manager. */
   people: Person[];
   view: ListView<PeriodSummary>;
+  /** Their clock is running now, whichever period is shown. */
+  clockedIn: boolean;
   onDecide: (approve: boolean) => void;
 }) {
   const t = useTranslations('team.table');
@@ -143,7 +146,7 @@ function TeamRow({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <PersonIdentity person={m.person} people={people} menu={false} />
         {own && <span className="text-xs text-muted-foreground">{t('you')}</span>}
-        {m.running && (
+        {clockedIn && (
           <span
             className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-success"
             data-tooltip-id={TOOLTIP_ID}
@@ -227,6 +230,9 @@ export function TeamTable({
   const periodLabel = usePeriodLabel();
   const hoursText = useHoursText();
   const decide = useDecideTimesheet();
+  // Who is on now: the same in every period, unlike a period's own running clock.
+  const activity = useActivity();
+  const clockedIn = new Set((activity.data ?? []).filter((a) => a.running).map((a) => a.person.id));
   const [target, setTarget] = useState<{ member: PeriodSummary; approve: boolean } | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -263,6 +269,7 @@ export function TeamTable({
                   member={m}
                   people={people}
                   view={view}
+                  clockedIn={clockedIn.has(m.person.id)}
                   onDecide={(approve) => ask(m, approve)}
                 />
               ))}
