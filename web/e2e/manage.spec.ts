@@ -22,7 +22,7 @@ test('an admin manages people, projects, integrations and settings from the side
   await expect(sections(page).getByRole('link', { name: 'History', exact: true })).toHaveCount(0);
   await sections(page).getByRole('link', { name: 'Reports', exact: true }).click();
   const reports = page.getByRole('navigation', { name: 'Reports', exact: true }).getByRole('link');
-  await expect(reports).toHaveText(['Payroll', 'Exceptions', 'Projects']);
+  await expect(reports).toHaveText(['Payroll', 'Exceptions', 'Projects', 'Time off']);
   expect((await page.request.get('/api/v1/audit')).status()).toBe(403);
 });
 
