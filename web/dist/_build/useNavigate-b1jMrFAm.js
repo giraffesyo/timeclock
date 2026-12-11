@@ -1,0 +1,1 @@
+import{t as e}from"./useRouter-BAPVy0S0.js";import{F as t,z as n}from"./field-C8kq4821.js";var r=n(t(),1);function i(t){let n=e();return r.useCallback(e=>n.navigate({...e,from:e.from??t?.from}),[t?.from,n])}export{i as t};

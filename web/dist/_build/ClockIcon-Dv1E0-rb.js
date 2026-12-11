@@ -1,0 +1,1 @@
+import{C as e}from"./field-C8kq4821.js";var t=e(`M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM8 4.75V8l2.25 1.5`);export{t};
