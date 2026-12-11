@@ -116,8 +116,8 @@ test('same-day planned time runs to midnight and no further', async ({ browser }
   // The rest of today is open, up to midnight.
   const start = DateTime.max(DateTime.now().setZone(zone), midnight.minus({ hours: 1 }));
   await api(ada, 'post', '/entries', entry(start, midnight));
-  // Tomorrow isn't, and neither does tomorrow on the calendar: the week ahead opens to look at,
-  // but its days take no time.
+  // Tomorrow isn't, from the server or on the calendar: the week ahead opens to look at, but
+  // its days take no time.
   const tomorrow = await ada.request.post('/timeclock/api/v1/entries', {
     data: entry(midnight.plus({ hours: 9 }), midnight.plus({ hours: 10 })),
   });
