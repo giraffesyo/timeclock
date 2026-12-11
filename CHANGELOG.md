@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.35.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.34.0...timeclock-v0.35.0) (2026-12-11)
+
+
+### Features
+
+* open the weeks ahead, list the holidays to come, and keep them out of time off ([#210](https://github.com/giraffesyo/timeclock/issues/210)) ([7117243](https://github.com/giraffesyo/timeclock/commit/7117243b02dbea1f427216f2cfc349f7c6d18582))
+
+
+### Bug Fixes
+
+* build with Go 1.27.5 for its standard library security fixes ([#211](https://github.com/giraffesyo/timeclock/issues/211)) ([85a924e](https://github.com/giraffesyo/timeclock/commit/85a924e7fab260f803e444ebfbcd2aa124966a22))
+
 ## [0.34.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.33.0...timeclock-v0.34.0) (2026-12-08)
 
 
