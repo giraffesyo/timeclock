@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -141,7 +142,7 @@ type TimeOffInput struct {
 	Kind     string    `json:"kind,omitempty" enum:"vacation,sick" doc:"Instead of typeId: how it's paid, which records it as the first type offered that's paid that way."`
 	From     Date      `json:"from" format:"date"`
 	To       Date      `json:"to" format:"date" doc:"The last day off; the same as from for one day."`
-	Hours    float64   `json:"hours" exclusiveMinimum:"0" maximum:"24" doc:"Hours off on each day."`
+	Hours    float64   `json:"hours" exclusiveMinimum:"0" maximum:"24" doc:"Hours off on each day. On a company holiday that pays the person, only what it doesn't pay is recorded, and a day it pays in full is left out."`
 	Weekends bool      `json:"weekends,omitempty" doc:"Include Saturdays and Sundays in the run."`
 	Note     string    `json:"note,omitempty" maxLength:"2000"`
 }
@@ -152,7 +153,9 @@ const maxTimeOffDays = 92
 
 // RequestTimeOff records time off on each day of a run. It waits for a
 // decision when the organization approves time off; when it doesn't, it
-// counts at once, with no one named as approving it.
+// counts at once, with no one named as approving it. A company holiday that
+// pays the person already pays its hours, so a day off on one takes only
+// the rest, and nothing where the holiday pays all of it.
 func (s *Service) RequestTimeOff(ctx context.Context, actor Actor, in TimeOffInput) ([]TimeOff, error) {
 	p, err := s.writable(ctx, s.pool, actor, in.PersonID)
 	if err != nil {
@@ -182,16 +185,29 @@ func (s *Service) RequestTimeOff(ctx context.Context, actor Actor, in TimeOffInp
 		if cfg.ApproveTimeOff {
 			status = StatusPending
 		}
+		holidays, _, err := holidayDays(ctx, tx, in.From, in.To)
+		if err != nil {
+			return err
+		}
+		paidByHoliday := false
 		for d := in.From; !d.After(in.To); d = d.AddDays(1) {
 			if wd := d.Weekday(); !in.Weekends && (wd == time.Saturday || wd == time.Sunday) {
 				continue
+			}
+			hours := in.Hours
+			if h, ok := holidays[d]; ok && p.HolidayPay && p.Employed(d) {
+				hours = math.Round((in.Hours-h.Hours)*100) / 100
+				if hours <= 0 {
+					paidByHoliday = true
+					continue
+				}
 			}
 			if err := dayLocked(ctx, tx, p.ID, d); err != nil {
 				return err
 			}
 			t, err := scanTimeOff(tx.QueryRow(ctx, `INSERT INTO time_off (id, workspace_id, person_id, type_id, kind, day, hours, note, status)
 				VALUES ($1, $W, $2, $3, $4, $5, $6, $7, $8) RETURNING `+timeOffColumns,
-				newID(), p.ID, typ.ID, typ.PaysAs, d.Time(), in.Hours, strings.TrimSpace(in.Note), status))
+				newID(), p.ID, typ.ID, typ.PaysAs, d.Time(), hours, strings.TrimSpace(in.Note), status))
 			if isUniqueViolation(err) {
 				return ErrOverlap.Newf("%s is already recorded on %s", typ.Name, d)
 			}
@@ -200,6 +216,9 @@ func (s *Service) RequestTimeOff(ctx context.Context, actor Actor, in TimeOffInp
 			}
 			t.TypeName = typ.Name
 			out = append(out, t)
+		}
+		if len(out) == 0 && paidByHoliday {
+			return invalidField("from", "company holidays already pay every day of the run")
 		}
 		if len(out) == 0 {
 			return invalidField("from", "the run has no weekdays")

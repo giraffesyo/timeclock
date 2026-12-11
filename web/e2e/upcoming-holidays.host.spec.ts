@@ -110,7 +110,7 @@ test('the Time off page lists the holidays to come for everyone, soonest first',
   ).toBeVisible();
 });
 
-test('a time off request says which company holidays its days include', async ({ browser }) => {
+test('time off over a company holiday takes only the hours the holiday doesn’t pay', async ({ browser }) => {
   const org = workspaceKey('request-holidays');
   const admin = await as(browser, 'admin@host.test', org);
   const ada = await as(browser, 'ada@host.test', org);
@@ -121,6 +121,7 @@ test('a time off request says which company holidays its days include', async ({
   // How a day reads in the request's own words: the year only when it isn't this one.
   const said = (day: DateTime) =>
     day.year === now.year ? day.toFormat('ccc, LLL d') : day.toFormat('ccc, LLL d, yyyy');
+  // Founders Day pays all of Tuesday and half of Wednesday; Repair Day all of Saturday.
   const founders = next.plus({ days: 1 });
   const wednesday = founders.plus({ days: 1 });
   const saturday = next.plus({ days: 5 });
@@ -129,22 +130,46 @@ test('a time off request says which company holidays its days include', async ({
     days: [{ day: iso(founders) }, { day: iso(wednesday), hours: 4 }],
   });
   await api(admin, 'post', '/holidays', { name: 'Repair Day', days: [{ day: iso(saturday) }] });
-  const foundersNote = `Includes the company holiday Founders Day (${said(founders)} – ${said(wednesday)})`;
+  const foundersDays = `Founders Day (${said(founders)} – ${said(wednesday)})`;
 
   await ada.goto('/timeclock/time-off');
   const preview = ada.locator('form p[aria-live="polite"]');
+  const submit = ada.getByRole('button', { name: /^(Request|Record) time off$/ });
   await ada.getByLabel('First day').fill(iso(next));
   await ada.getByLabel('Last day').fill(iso(next));
   await expect(preview).toHaveText('1 day × 8 h = 8 h of Vacation');
 
-  // A run over the holiday says so, by name and days.
+  // Over the holiday, the time off is what the holiday leaves: Monday's 8h and Wednesday's other 4h.
   await ada.getByLabel('Last day').fill(iso(wednesday));
-  await expect(preview).toHaveText(`3 days × 8 h = 24 h of Vacation · ${foundersNote}`);
+  await expect(preview).toHaveText(
+    `2 days, 12 h of Vacation · Founders Day pays the other 12 h (${said(founders)} – ${said(wednesday)})`,
+  );
   // The Saturday's holiday isn't among the days while weekends are left out; with them, both are named.
   await ada.getByLabel('Last day').fill(iso(saturday));
-  await expect(preview).toHaveText(`5 days × 8 h = 40 h of Vacation · 1 weekend day skipped · ${foundersNote}`);
+  await expect(preview).toHaveText(
+    `4 days, 28 h of Vacation · 1 weekend day skipped · Founders Day pays the other 12 h (${said(founders)} – ${said(wednesday)})`,
+  );
   await ada.getByLabel('Include Saturdays and Sundays').check();
   await expect(preview).toHaveText(
-    `6 days × 8 h = 48 h of Vacation · Includes company holidays: ${foundersNote.replace(/^Includes the company holiday /, '')} and Repair Day (${said(saturday)})`,
+    `4 days, 28 h of Vacation · Company holidays pay the other 20 h: ${foundersDays} and Repair Day (${said(saturday)})`,
   );
+
+  // A day the holiday pays all of leaves nothing to record.
+  await ada.getByLabel('First day').fill(iso(founders));
+  await ada.getByLabel('Last day').fill(iso(founders));
+  await expect(preview).toHaveText('Company holidays already pay these hours, so there’s nothing to record.');
+  await expect(submit).toBeDisabled();
+
+  // Sent, the week records just what the preview said.
+  await ada.getByLabel('First day').fill(iso(next));
+  await ada.getByLabel('Last day').fill(iso(saturday));
+  await submit.click();
+  await expect(ada.getByRole('status')).toHaveText(/^4 days \(28 h\) (requested|recorded)\./);
+  const { timeOff } = await api(ada, 'get', `/time-off?from=${iso(next)}&to=${iso(saturday)}`);
+  expect(timeOff.map((t: { day: string; hours: number }) => [t.day, t.hours])).toEqual([
+    [iso(next), 8],
+    [iso(wednesday), 4],
+    [iso(next.plus({ days: 3 })), 8],
+    [iso(next.plus({ days: 4 })), 8],
+  ]);
 });

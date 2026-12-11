@@ -2599,7 +2599,7 @@
             "type": "string"
           },
           "hours": {
-            "description": "Hours off on each day.",
+            "description": "Hours off on each day. On a company holiday that pays the person, only what it doesn't pay is recorded, and a day it pays in full is left out.",
             "exclusiveMinimum": 0,
             "format": "double",
             "maximum": 24,

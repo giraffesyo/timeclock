@@ -72,8 +72,8 @@ export interface HolidayStretch {
 }
 
 /**
- * The company holidays on the days that will be recorded, each as one
- * stretch of its days there, oldest first. A day is one holiday's at most.
+ * The company holidays on some days, each as one stretch of its days among
+ * them, oldest first. A day is one holiday's at most.
  */
 export function holidaysOn(days: Day[], holidays: Holiday[]): HolidayStretch[] {
   const holidayOf = new Map<string, Holiday>();

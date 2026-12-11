@@ -2108,7 +2108,7 @@ export interface components {
             from: string;
             /**
              * Format: double
-             * @description Hours off on each day.
+             * @description Hours off on each day. On a company holiday that pays the person, only what it doesn't pay is recorded, and a day it pays in full is left out.
              */
             hours: number;
             /**
