@@ -32,6 +32,7 @@ export function usePeriodLabel() {
  * Steps through pay periods. It names a period by any day in it, which is
  * what the API takes, so it needn't know the pay cycle: the day before this
  * period starts is in the previous one, the day after it ends in the next.
+ * With `ahead`, the periods to come open too, with the holidays already on them.
  */
 export function PeriodNav({
   period,
@@ -41,7 +42,7 @@ export function PeriodNav({
 }: {
   period: Period;
   today: Day;
-  /** Periods ahead can be shown, up to a year out: where planned time is allowed that far. */
+  /** Periods ahead can be shown, up to a year out. */
   ahead?: boolean;
   /** Called with a day in the period to show, or undefined for the current one. */
   onChange: (day: Day | undefined) => void;

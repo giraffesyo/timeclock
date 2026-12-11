@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 import { Button } from '@/components/button';
 import { Empty, ErrorNote, Loading, Page, Panel } from '@/components/page';
+import { UpcomingHolidays } from '@/components/time-off/holidays';
 import { RequestForm } from '@/components/time-off/request-form';
 import { TimeOffList } from '@/components/time-off/time-off-list';
 import { type TimeOff, useTimeOff } from '@/lib/queries';
@@ -90,6 +91,8 @@ function TimeOffPage() {
             <TimeOffList items={upcoming.data} />
           )}
         </Panel>
+
+        <UpcomingHolidays />
 
         <Panel
           flush

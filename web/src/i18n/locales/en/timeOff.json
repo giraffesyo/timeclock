@@ -13,6 +13,9 @@
     "submitForApproval": "Request time off",
     "preview": "{count, plural, one {# day} other {# days}} × {hours} h = {total} h of {kind}",
     "previewSkipped": "{count, plural, one {# weekend day} other {# weekend days}} skipped",
+    "includesHoliday": "Includes the company holiday {holiday}",
+    "includesHolidays": "Includes company holidays: {list}",
+    "includesNamed": "{name} ({days})",
     "invalidDates": "Choose a first and a last day.",
     "invalidOrder": "The last day is before the first.",
     "invalidHours": "Hours per day must be more than 0 and at most 24.",
@@ -21,6 +24,13 @@
     "failed": "Couldn’t record the time off. Nothing was saved.",
     "donePending": "{count, plural, one {# day} other {# days}} ({total} h) requested. It waits for your manager or an admin to approve.",
     "doneRecorded": "{count, plural, one {# day} other {# days}} ({total} h) recorded. No approval is needed."
+  },
+  "holidays": {
+    "title": "Holidays",
+    "hint": "Everyone with holiday pay is paid these hours without recording time off.",
+    "manage": "Manage holidays",
+    "empty": "No holidays coming up.",
+    "loadFailed": "Couldn’t load the holidays."
   },
   "list": {
     "upcoming": "Upcoming",

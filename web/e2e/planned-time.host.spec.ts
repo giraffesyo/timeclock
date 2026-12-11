@@ -38,11 +38,16 @@ test('planned time is closed until an admin allows it, then shows as planned and
     endedAt: end.toUTC().toISO(),
   });
 
-  // Off: the server refuses it, and the week ahead stays closed.
+  // Off: the server refuses it. The week ahead opens all the same, for the
+  // days off already on it, but takes no time.
   const refused = await ada.request.post('/timeclock/api/v1/entries', { data: entry(shift, shift.plus({ hours: 2 })) });
   expect(refused.status()).toBe(422);
   await ada.goto('/timeclock/');
-  await expect(ada.getByRole('button', { name: 'Next week' })).toBeDisabled();
+  await ada.getByRole('button', { name: 'Next week' }).click();
+  await expect(ada).toHaveURL(/day=/);
+  await expect(ada.locator('.wk-future')).toHaveCount(7);
+  await drag(ada, await hourPoint(ada, 0, 11, 0, 24), await hourPoint(ada, 0, 13, 0, 24));
+  await expect(ada.getByRole('dialog')).toHaveCount(0);
 
   // An admin allows it in Settings.
   await admin.goto('/timeclock/settings');
@@ -60,7 +65,7 @@ test('planned time is closed until an admin allows it, then shows as planned and
   const tooFar = await ada.request.post('/timeclock/api/v1/entries', { data: entry(far, far.plus({ hours: 1 })) });
   expect(tooFar.status()).toBe(422);
 
-  // The week ahead opens, and the shift shows as planned, not as worked.
+  // Now the week ahead takes time, and the shift shows as planned, not as worked.
   await ada.goto('/timeclock/');
   await ada.getByRole('button', { name: 'Next week' }).click();
   await expect(ada).toHaveURL(/day=/);
@@ -83,7 +88,7 @@ test('planned time is closed until an admin allows it, then shows as planned and
   await badge.hover();
   await expect(ada.locator('#global-tooltip')).toContainText('Hasn’t happened yet');
 
-  // The timesheet can look ahead too, where the shift's period is.
+  // The timesheet steps ahead too, to where the shift's period is.
   await ada.goto('/timeclock/timesheet');
   await expect(ada.getByRole('button', { name: 'Next pay period' })).toBeEnabled();
 });
@@ -111,13 +116,15 @@ test('same-day planned time runs to midnight and no further', async ({ browser }
   // The rest of today is open, up to midnight.
   const start = DateTime.max(DateTime.now().setZone(zone), midnight.minus({ hours: 1 }));
   await api(ada, 'post', '/entries', entry(start, midnight));
-  // Tomorrow isn't, and neither are the weeks ahead.
+  // Tomorrow isn't, and neither does tomorrow on the calendar: the week ahead opens to look at,
+  // but its days take no time.
   const tomorrow = await ada.request.post('/timeclock/api/v1/entries', {
     data: entry(midnight.plus({ hours: 9 }), midnight.plus({ hours: 10 })),
   });
   expect(tomorrow.status()).toBe(422);
   await ada.goto('/timeclock/');
-  await expect(ada.getByRole('button', { name: 'Next week' })).toBeDisabled();
+  await ada.getByRole('button', { name: 'Next week' }).click();
+  await expect(ada.locator('.wk-future')).toHaveCount(7);
 });
 
 test('planned time drags into another day ahead and keeps its length', async ({ browser }) => {

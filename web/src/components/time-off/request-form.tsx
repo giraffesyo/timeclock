@@ -1,14 +1,14 @@
 import { CheckIcon } from '@parallelworks/ui/icons';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 import { Button } from '@/components/button';
 import { controlClass, Field } from '@/components/field';
 import { ErrorNote, Panel } from '@/components/page';
 import { Segmented } from '@/components/segmented';
-import { useRequestTimeOff, useTimeOffTypes } from '@/lib/queries';
+import { useHolidays, useRequestTimeOff, useTimeOffTypes } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { addDays, type Day, daysBetween } from '@/lib/time';
-import { isWeekend, MAX_REQUEST_DAYS, useHoursText } from './runs';
+import { holidaysOn, isWeekend, MAX_REQUEST_DAYS, useDayLabel, useHoursText } from './runs';
 
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
@@ -37,10 +37,13 @@ const SIDE_BY_SIDE = 2;
 export function RequestForm() {
   const t = useTranslations('timeOff.request');
   const tc = useTranslations('common');
+  const format = useFormatter();
   const hoursText = useHoursText();
+  const dayLabel = useDayLabel();
   const { today, settings } = useSession();
   const request = useRequestTimeOff();
   const types = useTimeOffTypes();
+  const holidays = useHolidays();
   const offered = (types.data ?? []).filter((type) => !type.archived);
   const [chosen, setChosen] = useState('');
   // The first type offered until one is chosen, or when the one chosen stops being offered.
@@ -54,6 +57,20 @@ export function RequestForm() {
   const [done, setDone] = useState<{ count: number; hours: number; pending: boolean } | null>(null);
 
   const planned = plan(from, to, hours, weekends);
+
+  // The company holidays among the days to record, in words: their hours land on those days too.
+  const included = planned.ok
+    ? holidaysOn(planned.days, holidays.data ?? []).map((h) =>
+        t('includesNamed', { name: h.name, days: dayLabel.range(h.first, h.last) }),
+      )
+    : [];
+  const [only] = included;
+  const holidayNote =
+    included.length > 1
+      ? t('includesHolidays', { list: format.list(included) })
+      : only
+        ? t('includesHoliday', { holiday: only })
+        : null;
 
   return (
     <Panel title={t('title')}>
@@ -173,6 +190,8 @@ export function RequestForm() {
                 {planned.skipped > 0 && (
                   <span className="text-muted-foreground"> · {t('previewSkipped', { count: planned.skipped })}</span>
                 )}
+                {/* In the text's own color, not muted: it bears on what those days pay. */}
+                {holidayNote && <span> · {holidayNote}</span>}
               </>
             ) : (
               <span className="text-muted-foreground">

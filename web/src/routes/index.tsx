@@ -161,7 +161,7 @@ function TimerPage() {
   const tc = useTranslations('common');
   const periodLabel = usePeriodLabel();
   const me = useSession();
-  const { today, running, settings } = me;
+  const { today, running } = me;
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const week = useWeek(search.day);
@@ -172,7 +172,7 @@ function TimerPage() {
   const personId = search.person && search.person !== me.person.id ? search.person : undefined;
   const entries = useEntries(first, last, personId);
   const sheet = useTimesheet(undefined, personId);
-  // The footer's period is the one holding the week shown: this period for this week, an earlier one for an earlier week.
+  // The footer's period is the one holding the week shown: this period for this week, another for a week behind or ahead of it.
   const shown = useTimesheet(week.includes(today) ? undefined : first, personId, true);
   const [adding, setAdding] = useState(false);
   const now = useNow(30_000, !!running || (entries.data ?? []).some((e) => !e.endedAt)); // keeps the week's total current
@@ -219,11 +219,7 @@ function TimerPage() {
         </>
       )}
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2">
-        <WeekNav
-          week={week}
-          ahead={settings.plannedTime === 'year'}
-          onChange={(day) => navigate({ search: (s) => ({ ...s, day }), replace: true })}
-        />
+        <WeekNav week={week} ahead onChange={(day) => navigate({ search: (s) => ({ ...s, day }), replace: true })} />
         <div className="flex items-baseline gap-2">
           <span className="text-xs text-muted-foreground">{t('weekTotal')}</span>
           <span className="tabular text-base font-semibold">{tc('duration', hoursMinutes(worked + weekOff))}</span>

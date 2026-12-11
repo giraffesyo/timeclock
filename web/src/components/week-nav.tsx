@@ -12,14 +12,18 @@ export function useWeek(day?: Day): Day[] {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
 
-/** Steps through workweeks; the weeks ahead of this one have nothing in them. */
+/**
+ * Steps through workweeks. With `ahead`, the weeks to come open too: they hold
+ * the holidays and time off already on them. Whether their days take time is
+ * settled there, not here: without planned time the days ahead stay closed.
+ */
 export function WeekNav({
   week,
   onChange,
   ahead,
 }: {
   week: Day[];
-  /** Weeks ahead can be shown, up to a year out: where planned time is allowed that far. */
+  /** Weeks ahead can be shown, up to a year out. */
   ahead?: boolean;
   /** Called with a day in the week to show, or undefined for this week. */
   onChange: (day: Day | undefined) => void;

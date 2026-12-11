@@ -1,5 +1,5 @@
 import { useFormatter, useTranslations } from 'use-intl';
-import type { TimeOff } from '@/lib/queries';
+import type { Holiday, TimeOff } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { addDays, type Day, dayToDate } from '@/lib/time';
 
@@ -61,6 +61,34 @@ export function groupRuns(items: TimeOff[], alike: (t: TimeOff) => string): Run[
     }
   }
   return runs.sort((a, b) => a.first.day.localeCompare(b.first.day) || a.id.localeCompare(b.id));
+}
+
+/** A holiday's run among days asked for: its first and last of them. */
+export interface HolidayStretch {
+  id: string;
+  name: string;
+  first: Day;
+  last: Day;
+}
+
+/**
+ * The company holidays on the days that will be recorded, each as one
+ * stretch of its days there, oldest first. A day is one holiday's at most.
+ */
+export function holidaysOn(days: Day[], holidays: Holiday[]): HolidayStretch[] {
+  const holidayOf = new Map<string, Holiday>();
+  for (const h of holidays) {
+    for (const d of h.days ?? []) holidayOf.set(d.day, h);
+  }
+  const stretches: HolidayStretch[] = [];
+  for (const day of days) {
+    const h = holidayOf.get(day);
+    if (!h) continue;
+    const last = stretches.at(-1);
+    if (last?.id === h.id) last.last = day;
+    else stretches.push({ id: h.id, name: h.name, first: day, last: day });
+  }
+  return stretches;
 }
 
 /** Days and runs of days in words; the year shows only when it isn't this one. */
