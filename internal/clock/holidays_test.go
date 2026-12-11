@@ -1,6 +1,7 @@
 package clock
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/google/uuid"
@@ -215,4 +216,59 @@ func TestHolidaysAreTheWorkspaces(t *testing.T) {
 	}
 	err = f.DeleteHoliday(ctx, f.admin, mine.ID)
 	wantProblem(t, err, "not_found")
+}
+
+func TestTimeOffLeavesOutWhatHolidaysPay(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	no := false
+	// Christmas Eve pays half a day and Christmas a whole one.
+	if _, err := f.SaveHoliday(ctx, f.admin, uuid.Nil, HolidayInput{Name: "Christmas", Days: []HolidayDayInput{
+		{Day: day(t, "2026-12-24"), Hours: 4}, {Day: day(t, "2026-12-25")},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.UpdatePerson(ctx, f.admin, "bob", PersonUpdate{Active: true, ManagerID: "boss", HolidayPay: &no}); err != nil {
+		t.Fatal(err)
+	}
+	// As each request does, so Bob is as he is now.
+	bob, err := f.Sync(ctx, host.Person{ID: "bob", Name: "Bob Hope", Email: "bob@example.com", ManagerID: "boss"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	week := TimeOffInput{Kind: Vacation, From: day(t, "2026-12-21"), To: day(t, "2026-12-25"), Hours: 8}
+	recorded := func(out []TimeOff) map[string]float64 {
+		got := map[string]float64{}
+		for _, o := range out {
+			got[o.Day.String()] = o.Hours
+		}
+		return got
+	}
+
+	// Ada takes the week off: the holiday pays Thursday's first 4h and all of
+	// Friday, so her vacation is the rest, 28h and not 40.
+	out, err := f.RequestTimeOff(ctx, f.ada, week)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]float64{"2026-12-21": 8, "2026-12-22": 8, "2026-12-23": 8, "2026-12-24": 4}
+	if got := recorded(out); !maps.Equal(got, want) {
+		t.Fatalf("ada's week off = %v, want %v", got, want)
+	}
+
+	// Bob isn't paid for holidays, so his week off is all his own.
+	out, err = f.RequestTimeOff(ctx, bob, week)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := recorded(out); len(got) != 5 || got["2026-12-24"] != 8 || got["2026-12-25"] != 8 {
+		t.Fatalf("bob's week off = %v, want 8h on each of five days", got)
+	}
+
+	// A run the holiday pays all of records nothing, and says why.
+	_, err = f.RequestTimeOff(ctx, f.boss, TimeOffInput{Kind: Vacation, From: day(t, "2026-12-24"), To: day(t, "2026-12-25"), Hours: 4})
+	wantProblem(t, err, "validation")
+	if list, err := f.TimeOff(ctx, f.boss, "", day(t, "2026-12-21"), day(t, "2026-12-25")); err != nil || len(list) != 0 {
+		t.Fatalf("boss's time off = %+v, %v; want none", list, err)
+	}
 }

@@ -84,7 +84,7 @@ function TimesheetPage() {
         <PeriodNav
           period={period}
           today={me.today}
-          ahead={me.settings.plannedTime === 'year'}
+          ahead
           onChange={(day) => navigate({ search: (prev) => ({ ...prev, day }), replace: true })}
         />
       }

@@ -1,23 +1,33 @@
 import { CheckIcon } from '@parallelworks/ui/icons';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 import { Button } from '@/components/button';
 import { controlClass, Field } from '@/components/field';
 import { ErrorNote, Panel } from '@/components/page';
 import { Segmented } from '@/components/segmented';
-import { useRequestTimeOff, useTimeOffTypes } from '@/lib/queries';
+import { employedOn } from '@/lib/employment';
+import { useHolidays, useRequestTimeOff, useTimeOffTypes } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { addDays, type Day, daysBetween } from '@/lib/time';
-import { isWeekend, MAX_REQUEST_DAYS, useHoursText } from './runs';
+import { holidaysOn, isWeekend, MAX_REQUEST_DAYS, useDayLabel, useHoursText } from './runs';
 
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 /** What the form would record, or why it can't. */
 type Plan =
-  | { ok: true; days: Day[]; skipped: number; hours: number }
-  | { ok: false; reason: 'invalidDates' | 'invalidOrder' | 'invalidHours' | 'tooLong' | 'noDays' };
+  | {
+      ok: true;
+      /** Each day to record, with its hours: what was asked, less what a company holiday pays them that day. */
+      days: { day: Day; hours: number }[];
+      skipped: number;
+      /** The days a company holiday pays some or all of, and how many of the hours asked it pays. */
+      covered: Day[];
+      coveredHours: number;
+    }
+  | { ok: false; reason: 'invalidDates' | 'invalidOrder' | 'invalidHours' | 'tooLong' | 'noDays' | 'paidByHolidays' };
 
-function plan(from: string, to: string, hoursText: string, weekends: boolean): Plan {
+/** As the server records it: a holiday that pays them already pays its hours, so a day off takes only the rest. */
+function plan(from: string, to: string, hoursText: string, weekends: boolean, holidayPays: (day: Day) => number): Plan {
   if (!isDay(from) || !isDay(to)) return { ok: false, reason: 'invalidDates' };
   if (to < from) return { ok: false, reason: 'invalidOrder' };
   // Checked before listing the days, so a mistyped year doesn't walk centuries.
@@ -25,9 +35,22 @@ function plan(from: string, to: string, hoursText: string, weekends: boolean): P
   const hours = Number(hoursText);
   if (!(hours > 0 && hours <= 24)) return { ok: false, reason: 'invalidHours' };
   const all = daysBetween(from, to);
-  const days = weekends ? all : all.filter((d) => !isWeekend(d));
-  if (days.length === 0) return { ok: false, reason: 'noDays' };
-  return { ok: true, days, skipped: all.length - days.length, hours };
+  const asked = weekends ? all : all.filter((d) => !isWeekend(d));
+  if (asked.length === 0) return { ok: false, reason: 'noDays' };
+  const days: { day: Day; hours: number }[] = [];
+  const covered: Day[] = [];
+  let coveredHours = 0;
+  for (const day of asked) {
+    const paid = holidayPays(day);
+    if (paid > 0) {
+      covered.push(day);
+      coveredHours += Math.min(hours, paid);
+    }
+    const rest = Math.round((hours - paid) * 100) / 100;
+    if (rest > 0) days.push({ day, hours: rest });
+  }
+  if (days.length === 0) return { ok: false, reason: 'paidByHolidays' };
+  return { ok: true, days, skipped: all.length - asked.length, covered, coveredHours };
 }
 
 /** Segmented while the choices fit side by side; a list beyond that. */
@@ -37,10 +60,13 @@ const SIDE_BY_SIDE = 2;
 export function RequestForm() {
   const t = useTranslations('timeOff.request');
   const tc = useTranslations('common');
+  const format = useFormatter();
   const hoursText = useHoursText();
-  const { today, settings } = useSession();
+  const dayLabel = useDayLabel();
+  const { today, settings, person } = useSession();
   const request = useRequestTimeOff();
   const types = useTimeOffTypes();
+  const holidays = useHolidays();
   const offered = (types.data ?? []).filter((type) => !type.archived);
   const [chosen, setChosen] = useState('');
   // The first type offered until one is chosen, or when the one chosen stops being offered.
@@ -53,7 +79,30 @@ export function RequestForm() {
   const [note, setNote] = useState('');
   const [done, setDone] = useState<{ count: number; hours: number; pending: boolean } | null>(null);
 
-  const planned = plan(from, to, hours, weekends);
+  // What a company holiday pays on each day, where it pays them: only then does it pay part of the time off.
+  const holidayHours = new Map<Day, number>();
+  for (const h of holidays.data ?? []) {
+    for (const d of h.days ?? []) holidayHours.set(d.day, d.hours);
+  }
+  const holidayPays = (day: Day) => (person.holidayPay && employedOn(person, day) ? (holidayHours.get(day) ?? 0) : 0);
+  const planned = plan(from, to, hours, weekends, holidayPays);
+  const total = planned.ok ? planned.days.reduce((sum, d) => sum + d.hours, 0) : 0;
+
+  // The holidays that pay part of what was asked, in words, and how much of it they pay.
+  const paying = planned.ok
+    ? holidaysOn(planned.covered, holidays.data ?? []).map((h) => ({
+        name: h.name,
+        days: dayLabel.range(h.first, h.last),
+      }))
+    : [];
+  const [only] = paying;
+  const paidHours = planned.ok ? hoursText(planned.coveredHours) : '';
+  const holidayNote =
+    paying.length > 1
+      ? t('holidaysPay', { hours: paidHours, list: format.list(paying.map((h) => t('holidayNamed', h))) })
+      : only
+        ? t('holidayPays', { ...only, hours: paidHours })
+        : null;
 
   return (
     <Panel title={t('title')}>
@@ -64,7 +113,7 @@ export function RequestForm() {
           if (!planned.ok || !typeId) return;
           setDone(null);
           request.mutate(
-            { typeId, from, to, hours: planned.hours, weekends, note: note.trim() || undefined },
+            { typeId, from, to, hours: Number(hours), weekends, note: note.trim() || undefined },
             {
               onSuccess: (result) => {
                 const recorded = result.timeOff ?? [];
@@ -163,16 +212,20 @@ export function RequestForm() {
             {planned.ok ? (
               <>
                 <span className="tabular font-medium">
-                  {t('preview', {
-                    count: planned.days.length,
-                    hours: hoursText(planned.hours),
-                    total: hoursText(planned.days.length * planned.hours),
-                    kind: typeName,
-                  })}
+                  {planned.covered.length > 0
+                    ? t('previewLessHolidays', { count: planned.days.length, total: hoursText(total), kind: typeName })
+                    : t('preview', {
+                        count: planned.days.length,
+                        hours: hoursText(Number(hours)),
+                        total: hoursText(total),
+                        kind: typeName,
+                      })}
                 </span>
                 {planned.skipped > 0 && (
                   <span className="text-muted-foreground"> · {t('previewSkipped', { count: planned.skipped })}</span>
                 )}
+                {/* In the text's own color, not muted: it bears on what those days pay. */}
+                {holidayNote && <span> · {holidayNote}</span>}
               </>
             ) : (
               <span className="text-muted-foreground">
