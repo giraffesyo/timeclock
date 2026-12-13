@@ -26,13 +26,20 @@ type Plan =
     }
   | { ok: false; reason: 'invalidDates' | 'invalidOrder' | 'invalidHours' | 'tooLong' | 'noDays' | 'paidByHolidays' };
 
+/** Whole hours and minutes, as typed, in hours to two places as the server keeps them; NaN when they aren't. */
+function perDay(hoursText: string, minutesText: string): number {
+  const h = hoursText.trim() === '' ? 0 : Number(hoursText);
+  const m = minutesText.trim() === '' ? 0 : Number(minutesText);
+  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0 || m > 59) return Number.NaN;
+  return Math.round((h + m / 60) * 100) / 100;
+}
+
 /** As the server records it: a holiday that pays them already pays its hours, so a day off takes only the rest. */
-function plan(from: string, to: string, hoursText: string, weekends: boolean, holidayPays: (day: Day) => number): Plan {
+function plan(from: string, to: string, hours: number, weekends: boolean, holidayPays: (day: Day) => number): Plan {
   if (!isDay(from) || !isDay(to)) return { ok: false, reason: 'invalidDates' };
   if (to < from) return { ok: false, reason: 'invalidOrder' };
   // Checked before listing the days, so a mistyped year doesn't walk centuries.
   if (to >= addDays(from, MAX_REQUEST_DAYS)) return { ok: false, reason: 'tooLong' };
-  const hours = Number(hoursText);
   if (!(hours > 0 && hours <= 24)) return { ok: false, reason: 'invalidHours' };
   const all = daysBetween(from, to);
   const asked = weekends ? all : all.filter((d) => !isWeekend(d));
@@ -74,7 +81,9 @@ export function RequestForm() {
   const typeName = offered.find((type) => type.id === typeId)?.name ?? '';
   const [from, setFrom] = useState<Day>(today);
   const [to, setTo] = useState<Day>(today);
-  const [hours, setHours] = useState('8');
+  const [hoursPart, setHoursPart] = useState('8');
+  const [minutesPart, setMinutesPart] = useState('0');
+  const hours = perDay(hoursPart, minutesPart);
   const [weekends, setWeekends] = useState(false);
   const [note, setNote] = useState('');
   const [done, setDone] = useState<{ count: number; hours: number; pending: boolean } | null>(null);
@@ -113,7 +122,7 @@ export function RequestForm() {
           if (!planned.ok || !typeId) return;
           setDone(null);
           request.mutate(
-            { typeId, from, to, hours: Number(hours), weekends, note: note.trim() || undefined },
+            { typeId, from, to, hours, weekends, note: note.trim() || undefined },
             {
               onSuccess: (result) => {
                 const recorded = result.timeOff ?? [];
@@ -175,19 +184,40 @@ export function RequestForm() {
               onChange={(e) => setTo(e.target.value)}
             />
           </Field>
-          <Field label={t('hours')}>
-            <input
-              type="number"
-              required
-              min={0.25}
-              max={24}
-              step={0.25}
-              inputMode="decimal"
-              className={`${controlClass} tabular w-full`}
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-            />
-          </Field>
+          {/* Two fields under one name. Not a Field: its label would forward a click to the first. */}
+          <fieldset className="min-w-0 text-sm">
+            <legend className="mb-1 block font-medium">{t('time')}</legend>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                min={0}
+                max={24}
+                step={1}
+                inputMode="numeric"
+                aria-label={t('hoursPart')}
+                className={`${controlClass} tabular min-w-0`}
+                value={hoursPart}
+                onChange={(e) => setHoursPart(e.target.value)}
+              />
+              <span aria-hidden className="text-xs text-muted-foreground">
+                {t('hoursUnit')}
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={59}
+                step={1}
+                inputMode="numeric"
+                aria-label={t('minutesPart')}
+                className={`${controlClass} tabular min-w-0`}
+                value={minutesPart}
+                onChange={(e) => setMinutesPart(e.target.value)}
+              />
+              <span aria-hidden className="text-xs text-muted-foreground">
+                {t('minutesUnit')}
+              </span>
+            </div>
+          </fieldset>
         </div>
         <Field label={tc('note')}>
           <input
@@ -216,7 +246,7 @@ export function RequestForm() {
                     ? t('previewLessHolidays', { count: planned.days.length, total: hoursText(total), kind: typeName })
                     : t('preview', {
                         count: planned.days.length,
-                        hours: hoursText(Number(hours)),
+                        hours: hoursText(hours),
                         total: hoursText(total),
                         kind: typeName,
                       })}

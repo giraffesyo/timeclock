@@ -55,6 +55,23 @@ test('an admin adds a Health day paid as sick time, people record it, and archiv
   await api(admin, 'post', `/time-off/${health.id}/decision`, { approve: true });
   expect(await api(ada, 'get', `/timesheet?day=${day(1)}`)).toMatchObject({ sick: 8, vacation: 0 });
 
+  // It needn't be whole quarter hours: 25 minutes is what payroll reads as 0.42 h.
+  await ada.getByLabel('Type').selectOption({ label: 'Health day' });
+  await ada.getByLabel('First day').fill(day(2));
+  await ada.getByLabel('Last day').fill(day(2));
+  const time = ada.getByRole('group', { name: 'Time per day' });
+  await time.getByLabel('Hours per day').fill('0');
+  await time.getByLabel('Minutes per day').fill('25');
+  await expect(ada.getByRole('main')).toContainText('1 day × 0.42 h = 0.42 h of Health day');
+  await ada.getByRole('button', { name: 'Request time off' }).click();
+  await expect(ada.getByRole('main')).toContainText('1 day (0.42 h) requested');
+  const [short] = (await api(ada, 'get', `/time-off?from=${day(2)}&to=${day(2)}`)).timeOff;
+  expect(short).toMatchObject({ typeName: 'Health day', hours: 0.42 });
+  // Minutes past the hour are refused before anything is sent.
+  await time.getByLabel('Minutes per day').fill('60');
+  await expect(ada.getByRole('main')).toContainText('Time per day is whole hours and minutes');
+  await expect(ada.getByRole('button', { name: 'Request time off' })).toBeDisabled();
+
   // Once used, a type keeps how it's paid.
   await admin.reload();
   await panel.getByRole('button', { name: 'Edit Health day' }).click();

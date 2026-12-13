@@ -5,8 +5,10 @@ import { ExceptionsReport } from '@/components/reports/exceptions';
 import { PayrollReport } from '@/components/reports/payroll';
 import { ProjectsReport } from '@/components/reports/projects';
 import { TimeOffReport } from '@/components/reports/time-off';
+import { Segmented } from '@/components/segmented';
 import { History } from '@/components/settings/history';
 import { cn } from '@/lib/cn';
+import { type HoursFormat, HoursFormatContext, setHoursFormat, useHoursFormat } from '@/lib/hours-format';
 import { useSession } from '@/lib/session';
 import type { Day } from '@/lib/time';
 
@@ -52,6 +54,7 @@ function ReportsPage() {
   const { admin, auditor, manager, period } = useSession();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const hoursFormat = useHoursFormat();
 
   // The server scopes every report; the tabs only leave out what the caller can't open.
   const reports: Tab[] = admin
@@ -68,8 +71,27 @@ function ReportsPage() {
   const setFormer = (on: boolean) =>
     navigate({ search: (prev) => ({ ...prev, former: on || undefined }), replace: true });
 
+  // Exceptions and History are sentences, not columns of hours.
+  const hourColumns = tab === 'payroll' || tab === 'projects' || tab === 'timeOff';
+
   return (
-    <Page wide title={t('title')}>
+    <Page
+      wide
+      title={t('title')}
+      actions={
+        hourColumns && (
+          <Segmented<HoursFormat>
+            label={t('hoursFormat.label')}
+            value={hoursFormat}
+            onChange={setHoursFormat}
+            options={[
+              { value: 'decimal', label: t('hoursFormat.decimal') },
+              { value: 'clock', label: t('hoursFormat.clock') },
+            ]}
+          />
+        )
+      }
+    >
       {allowed.length > 1 && (
         <nav
           aria-label={t('tabs.label')}
@@ -95,29 +117,31 @@ function ReportsPage() {
         </nav>
       )}
 
-      {tab === 'payroll' && <PayrollReport day={search.day} onDay={setDay} />}
-      {tab === 'exceptions' && <ExceptionsReport day={search.day} onDay={setDay} />}
-      {tab === 'projects' && (
-        <ProjectsReport
-          from={search.from ?? period.start}
-          to={search.to ?? period.end}
-          byPerson={search.by === 'person'}
-          onRange={(from, to) => navigate({ search: (prev) => ({ ...prev, from, to }), replace: true })}
-          onByPerson={(on) =>
-            navigate({ search: (prev) => ({ ...prev, by: on ? 'person' : undefined }), replace: true })
-          }
-          former={!!search.former}
-          onFormer={setFormer}
-        />
-      )}
-      {tab === 'timeOff' && (
-        <TimeOffReport
-          year={search.year}
-          onYear={(year) => navigate({ search: (prev) => ({ ...prev, year }), replace: true })}
-          former={!!search.former}
-          onFormer={setFormer}
-        />
-      )}
+      <HoursFormatContext value={hoursFormat}>
+        {tab === 'payroll' && <PayrollReport day={search.day} onDay={setDay} />}
+        {tab === 'exceptions' && <ExceptionsReport day={search.day} onDay={setDay} />}
+        {tab === 'projects' && (
+          <ProjectsReport
+            from={search.from ?? period.start}
+            to={search.to ?? period.end}
+            byPerson={search.by === 'person'}
+            onRange={(from, to) => navigate({ search: (prev) => ({ ...prev, from, to }), replace: true })}
+            onByPerson={(on) =>
+              navigate({ search: (prev) => ({ ...prev, by: on ? 'person' : undefined }), replace: true })
+            }
+            former={!!search.former}
+            onFormer={setFormer}
+          />
+        )}
+        {tab === 'timeOff' && (
+          <TimeOffReport
+            year={search.year}
+            onYear={(year) => navigate({ search: (prev) => ({ ...prev, year }), replace: true })}
+            former={!!search.former}
+            onFormer={setFormer}
+          />
+        )}
+      </HoursFormatContext>
       {tab === 'history' && <History />}
     </Page>
   );

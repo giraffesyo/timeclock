@@ -8,6 +8,11 @@
     "timeOff": "Time off",
     "history": "History"
   },
+  "hoursFormat": {
+    "label": "Show hours as",
+    "decimal": "Decimal",
+    "clock": "h:mm"
+  },
   "openTimesheet": "Open timesheet",
   "openTimesheetFor": "Open the timesheet of {name}",
   "payroll": {
