@@ -116,3 +116,30 @@ test("the project report groups by person, with each person's hours by project",
   await expect(page).not.toHaveURL(/by=person/);
   await expect(page.getByRole('columnheader', { name: 'Customer, project, person' })).toBeVisible();
 });
+
+test('report hours read as hours and minutes when chosen, and the choice is kept', async ({ someone, adminPerson }) => {
+  const week = lastWeek();
+  const ivy = await someone('ivy');
+  await ivy.api.entry('Acme / Platform', week.at(0, '09:00'), week.at(0, '10:25'));
+  await ivy.api.entry('Meetings', week.at(1, '09:00'), week.at(1, '11:30'));
+  const { page } = await adminPerson();
+
+  await page.goto(`/reports?tab=projects&by=person&from=${week.day(0)}&to=${week.day(4)}`);
+  const group = page.locator('tbody').filter({ has: page.getByRole('rowheader', { name: ivy.name, exact: true }) });
+  const platform = group.getByRole('row').filter({ hasText: 'Platform' });
+  const choice = page.getByRole('group', { name: 'Show hours as' });
+  // Decimal, as payroll takes it, until someone chooses otherwise.
+  await expect(choice.getByRole('button', { name: 'Decimal' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(platform).toContainText('1.42');
+
+  await choice.getByRole('button', { name: 'h:mm' }).click();
+  await expect(platform).toContainText('1:25');
+  await expect(group.getByRole('row').filter({ hasText: 'Meetings' })).toContainText('2:30');
+  await expect(group.getByRole('row').first()).toContainText('3:55');
+
+  // Kept in this browser, and Decimal puts it back.
+  await page.reload();
+  await expect(platform).toContainText('1:25');
+  await choice.getByRole('button', { name: 'Decimal' }).click();
+  await expect(platform).toContainText('1.42');
+});

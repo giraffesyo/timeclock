@@ -473,6 +473,32 @@ test('a short entry remains clickable next to the following entry', async ({ me 
   await expect(edit.getByLabel(/^End/)).toHaveValue('09:07');
 });
 
+test('a clock just started has a block big enough to take hold of', async ({ me }) => {
+  const { page, api } = me;
+  await api.clockInAgo('Acme / Platform', 0, 'Just started');
+  await page.goto('/');
+  const block = page.getByRole('button', { name: /^Edit Just started/ }).locator('..');
+  await block.scrollIntoViewIfNeeded();
+  const box = await block.boundingBox();
+  if (!box) throw new Error('no block');
+  // Thick enough to take hold of, not a sliver, and no thicker.
+  expect(box.height).toBeGreaterThanOrEqual(6);
+  expect(box.height).toBeLessThan(10);
+  // Its start, its body and More each take a click of their own.
+  const under = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('[aria-label]')?.getAttribute('aria-label') ?? '',
+      [x, y],
+    );
+  const top = box.y + box.height * 0.2;
+  const bottom = box.y + box.height * 0.8;
+  expect(await under(box.x + 6, top)).toBe('Start of Just started');
+  expect(await under(box.x + box.width - 6, box.y + box.height / 2)).toBe('More actions for Just started');
+  expect(await under(box.x + 6, bottom)).toMatch(/^Edit Just started/);
+  await page.mouse.click(box.x + 6, bottom);
+  await expect(dialog(page, 'Edit time')).toBeVisible();
+});
+
 test('a click with small pointer movement opens the popover without moving time', async ({ me }) => {
   const { page, api } = me;
   const week = lastWeek();
