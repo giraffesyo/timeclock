@@ -428,10 +428,10 @@
     border-end-start-radius: 0;
     border-end-end-radius: 0;
   }
-  /* The clock's block starts at nothing and grows: it keeps room for its
-   * edge, its body and More from the moment it starts. */
+  /* The clock's block starts at nothing and grows: from the moment it starts
+   * it is just thick enough to take hold of. */
   .tl-running:not(.tl-clipped-end) {
-    min-height: 1.5rem;
+    min-height: 0.75rem;
   }
   .tl-clipped-start {
     border-start-start-radius: 0;
@@ -667,7 +667,7 @@
   }
   .tl-across .tl-running:not(.tl-clipped-end) {
     min-height: 0;
-    min-width: 1.5rem;
+    min-width: 0.75rem;
   }
   .tl-across .tl-clipped-start {
     border-start-end-radius: 0.375rem;

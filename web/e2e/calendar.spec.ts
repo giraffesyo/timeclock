@@ -481,8 +481,9 @@ test('a clock just started has a block big enough to take hold of', async ({ me 
   await block.scrollIntoViewIfNeeded();
   const box = await block.boundingBox();
   if (!box) throw new Error('no block');
-  // A line of text tall, not a sliver.
-  expect(box.height).toBeGreaterThanOrEqual(20);
+  // Thick enough to take hold of, not a sliver, and no thicker.
+  expect(box.height).toBeGreaterThanOrEqual(10);
+  expect(box.height).toBeLessThan(16);
   // Its start, its body and More each take a click of their own.
   const under = (x: number, y: number) =>
     page.evaluate(
