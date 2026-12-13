@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.35.0...timeclock-v0.36.0) (2026-12-13)
+
+
+### Features
+
+* record time off to the minute, show report hours as h:mm, and give a just-started clock room ([#216](https://github.com/giraffesyo/timeclock/issues/216)) ([fd52c2f](https://github.com/giraffesyo/timeclock/commit/fd52c2fe2935c20e590428d34a9e3a44c1720a78))
+
 ## [0.35.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.34.0...timeclock-v0.35.0) (2026-12-11)
 
 
