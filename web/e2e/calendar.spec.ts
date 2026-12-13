@@ -482,18 +482,20 @@ test('a clock just started has a block big enough to take hold of', async ({ me 
   const box = await block.boundingBox();
   if (!box) throw new Error('no block');
   // Thick enough to take hold of, not a sliver, and no thicker.
-  expect(box.height).toBeGreaterThanOrEqual(10);
-  expect(box.height).toBeLessThan(16);
+  expect(box.height).toBeGreaterThanOrEqual(6);
+  expect(box.height).toBeLessThan(10);
   // Its start, its body and More each take a click of their own.
   const under = (x: number, y: number) =>
     page.evaluate(
       ([x, y]) => document.elementFromPoint(x, y)?.closest('[aria-label]')?.getAttribute('aria-label') ?? '',
       [x, y],
     );
-  expect(await under(box.x + 6, box.y + 3)).toBe('Start of Just started');
-  expect(await under(box.x + box.width - 6, box.y + 6)).toBe('More actions for Just started');
-  expect(await under(box.x + 6, box.y + box.height - 3)).toMatch(/^Edit Just started/);
-  await page.mouse.click(box.x + 6, box.y + box.height - 3);
+  const top = box.y + box.height * 0.2;
+  const bottom = box.y + box.height * 0.8;
+  expect(await under(box.x + 6, top)).toBe('Start of Just started');
+  expect(await under(box.x + box.width - 6, box.y + box.height / 2)).toBe('More actions for Just started');
+  expect(await under(box.x + 6, bottom)).toMatch(/^Edit Just started/);
+  await page.mouse.click(box.x + 6, bottom);
   await expect(dialog(page, 'Edit time')).toBeVisible();
 });
 

@@ -431,7 +431,7 @@
   /* The clock's block starts at nothing and grows: from the moment it starts
    * it is just thick enough to take hold of. */
   .tl-running:not(.tl-clipped-end) {
-    min-height: 0.75rem;
+    min-height: 0.5rem;
   }
   .tl-clipped-start {
     border-start-start-radius: 0;
@@ -667,7 +667,7 @@
   }
   .tl-across .tl-running:not(.tl-clipped-end) {
     min-height: 0;
-    min-width: 0.75rem;
+    min-width: 0.5rem;
   }
   .tl-across .tl-clipped-start {
     border-start-end-radius: 0.375rem;
