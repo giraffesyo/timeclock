@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.36.0...timeclock-v0.37.0) (2026-12-14)
+
+
+### Features
+
+* show who’s out by month and open future pay periods on Team ([#218](https://github.com/giraffesyo/timeclock/issues/218)) ([57e76dc](https://github.com/giraffesyo/timeclock/commit/57e76dcfa9e92b62c6b020755c2cc168817671cc))
+
 ## [0.36.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.35.0...timeclock-v0.36.0) (2026-12-13)
 
 
