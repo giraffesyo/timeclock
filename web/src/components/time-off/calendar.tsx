@@ -1,4 +1,4 @@
-import { Avatar, Modal, ModalTitle } from '@parallelworks/ui';
+import { Avatar, avatarInitials, Modal, ModalTitle } from '@parallelworks/ui';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@parallelworks/ui/icons';
 import { DateTime } from 'luxon';
 import { type ReactNode, useState } from 'react';
@@ -12,6 +12,8 @@ import { cn } from '@/lib/cn';
 import { type Holiday, type TeamTimeOff, useHolidays, useTeamTimeOff } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { addDays, type Day, daysBetween, dayToDate, weekStartOf } from '@/lib/time';
+import { type Bar, calendarLayout, type Slot } from './calendar-layout';
+import { RequestDialog } from './request-form';
 import { isWeekend, useHoursText } from './runs';
 
 export interface CalendarSearch {
@@ -47,40 +49,64 @@ export function CalendarSwitch({
   );
 }
 
-type Slot = {
-  key: string;
-  name: string;
-  kind: 'holiday' | TeamTimeOff['status'];
-  hours: number;
-  items: TeamTimeOff[];
-};
-
-/** One name per status in a cell, even when several leave types make up the day. */
-function byDay(days: Day[], holidays: Holiday[], timeOff: TeamTimeOff[], unnamed: string) {
-  const dates = new Map(days.map((day) => [day, new Map<string, Slot>()]));
-  for (const holiday of holidays) {
-    for (const { day, hours } of holiday.days ?? []) {
-      dates.get(day)?.set(holiday.id, { key: holiday.id, kind: 'holiday', name: holiday.name, hours, items: [] });
-    }
-  }
-  for (const item of timeOff) {
-    const slots = dates.get(item.day);
-    if (!slots) continue;
-    const key = `${item.personId}:${item.status}`;
-    const slot = slots.get(key) ?? { key, kind: item.status, name: item.personName || unnamed, hours: 0, items: [] };
-    slot.hours += item.hours;
-    slot.items.push(item);
-    slots.set(key, slot);
-  }
-  return dates;
-}
-
 function tile(kind: Slot['kind']) {
   return cn('dayoff', kind === 'holiday' && 'dayoff-holiday', kind === 'pending' && 'dayoff-pending');
 }
 
-function DayDetails({ label, slots, onClose }: { label: string; slots: Slot[]; onClose: () => void }) {
+function CalendarBar({ bar }: { bar: Bar }) {
+  const tc = useTranslations('common');
+  const hoursText = useHoursText();
+  const { slot, column, lane, days, before, after } = bar;
+  const firstPartial = days.findIndex(({ hours }) => hours < FULL_DAY);
+  return (
+    <div
+      className={cn(
+        tile(slot.kind),
+        'grid h-5 grid-cols-subgrid items-center p-0 font-medium',
+        before ? 'rounded-l-none' : 'ml-1 sm:ml-1.5',
+        after ? 'rounded-r-none' : 'mr-1 sm:mr-1.5',
+        slot.kind === 'pending' && 'bg-card',
+      )}
+      style={{ gridColumn: `${column + 1} / span ${days.length}`, gridRow: lane + 1 }}
+    >
+      <span className="col-span-full row-start-1 mx-auto truncate sm:hidden">
+        {slot.kind === 'holiday' ? <CalendarIcon aria-hidden className="size-4" /> : avatarInitials(slot.name)}
+      </span>
+      {days.map(({ day, hours }, i) => {
+        const label = firstPartial < 0 ? i === days.length - 1 : i === firstPartial;
+        if (!label && hours >= FULL_DAY) return null;
+        return (
+          <span
+            key={day}
+            className="row-start-1 hidden items-center justify-end gap-1 px-1.5 sm:flex"
+            style={{ gridColumn: label ? `1 / span ${i + 1}` : i + 1 }}
+          >
+            {label && <span className="flex-1 truncate">{slot.name}</span>}
+            {hours < FULL_DAY && (
+              <span className="tabular hidden whitespace-nowrap lg:inline">
+                {tc('hours', { hours: hoursText(hours) })}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function DayDetails({
+  label,
+  slots,
+  onClose,
+  onRecord,
+}: {
+  label: string;
+  slots: Slot[];
+  onClose: () => void;
+  onRecord: () => void;
+}) {
   const t = useTranslations('timeOff.calendar');
+  const request = useTranslations('timeOff.request');
   const tc = useTranslations('common');
   const ui = useTranslations('ui.common');
   const hoursText = useHoursText();
@@ -131,6 +157,9 @@ function DayDetails({ label, slots, onClose }: { label: string; slots: Slot[]; o
           </li>
         ))}
       </ul>
+      <div className="flex justify-end border-t border-border px-4 py-3">
+        <Button onClick={onRecord}>{request('title')}</Button>
+      </div>
     </Modal>
   );
 }
@@ -149,10 +178,11 @@ function MonthGrid({
   const t = useTranslations('timeOff.calendar');
   const tc = useTranslations('common');
   const format = useFormatter();
-  const hoursText = useHoursText();
   const { today } = useSession();
-  const [selected, setSelected] = useState<Day>();
-  const dates = byDay(days, holidays, timeOff, t('unnamed'));
+  const [selected, setSelected] = useState<{ day: Day; view: 'details' | 'record' }>();
+  const { dates, weeks } = calendarLayout(days, holidays, timeOff, t('unnamed'));
+  const record = (day: Day) => setSelected({ day, view: 'record' });
+  const close = () => setSelected(undefined);
   const dateLabel = (day: Day) => format.dateTime(dayToDate(day), { dateStyle: 'full' });
   return (
     <>
@@ -165,81 +195,83 @@ function MonthGrid({
             {format.dateTime(dayToDate(day), { weekday: 'short' })}
           </div>
         ))}
-        {days.map((day, i) => {
-          const slots = [...(dates.get(day)?.values() ?? [])];
-          const shown = slots.slice(0, 3);
-          const names = shown.map(({ name, kind }) =>
-            kind === 'pending' ? `${name} (${tc('timeOffStatus.pending')})` : name,
-          );
-          const more = slots.length > shown.length ? t('more', { count: slots.length - shown.length }) : '';
-          return (
-            <button
-              key={day}
-              type="button"
-              aria-label={[dateLabel(day), ...names, more].filter(Boolean).join(', ')}
-              aria-current={day === today ? 'date' : undefined}
-              aria-haspopup="dialog"
-              className={cn(
-                'flex min-h-20 min-w-0 cursor-pointer flex-col gap-0.5 border-t border-border p-1 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:min-h-28 sm:gap-1 sm:p-1.5',
-                i % 7 !== 0 && 'border-l',
-                isWeekend(day) && 'bg-muted/30',
-                !day.startsWith(month) && 'text-muted-foreground',
-              )}
-              onClick={() => setSelected(day)}
-            >
-              <time
-                dateTime={day}
-                className={cn(
-                  'tabular mx-auto grid size-6 place-items-center rounded-full font-medium sm:mx-0',
-                  day === today && 'bg-primary text-primary-foreground',
-                )}
-              >
-                {format.dateTime(dayToDate(day), { day: 'numeric' })}
-              </time>
-              {shown.map((slot) => (
-                <span
-                  key={slot.key}
+        {weeks.map(({ cells, bars }) => (
+          <div
+            key={cells[0]?.day}
+            className="col-span-full grid min-h-20 grid-cols-7 border-t border-border sm:min-h-28"
+          >
+            {cells.map(({ day, hidden, shown }, column) => {
+              const names = shown.map(({ name, kind }) =>
+                kind === 'pending' ? `${name} (${tc('timeOffStatus.pending')})` : name,
+              );
+              const more = hidden ? t('more', { count: hidden }) : '';
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  aria-label={[dateLabel(day), ...names, more].filter(Boolean).join(', ')}
+                  aria-current={day === today ? 'date' : undefined}
+                  aria-haspopup="dialog"
+                  style={{ gridColumn: column + 1 }}
                   className={cn(
-                    tile(slot.kind),
-                    'w-full flex-row items-center justify-center gap-1 px-0.5 py-0.5 font-medium sm:justify-between sm:px-1.5',
+                    'row-start-1 flex min-w-0 cursor-pointer flex-col justify-between border-border p-1 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:p-1.5',
+                    column !== 0 && 'border-l',
+                    isWeekend(day) && 'bg-muted/30',
+                    !day.startsWith(month) && 'text-muted-foreground',
                   )}
+                  onClick={() => setSelected({ day, view: 'details' })}
+                  onContextMenu={(event) => {
+                    if (event.shiftKey) return;
+                    event.preventDefault();
+                    record(day);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+                    event.preventDefault();
+                    record(day);
+                  }}
                 >
-                  <span className="truncate sm:hidden">
-                    {slot.kind === 'holiday' ? (
-                      <CalendarIcon aria-hidden className="size-4" />
-                    ) : (
-                      slot.name
-                        .split(/\s+/)
-                        .slice(0, 2)
-                        .map((part) => Array.from(part)[0])
-                        .join('')
+                  <time
+                    dateTime={day}
+                    className={cn(
+                      'tabular mx-auto grid size-6 place-items-center rounded-full font-medium sm:mx-0',
+                      day === today && 'bg-primary text-primary-foreground',
                     )}
-                  </span>
-                  <span className="hidden truncate sm:block">{slot.name}</span>
-                  {slot.hours < FULL_DAY && (
-                    <span className="tabular hidden shrink-0 lg:inline">
-                      {tc('hours', { hours: hoursText(slot.hours) })}
+                  >
+                    {format.dateTime(dayToDate(day), { day: 'numeric' })}
+                  </time>
+                  {more && (
+                    <span className="font-medium text-muted-foreground sm:px-1.5">
+                      <span className="sm:hidden">+{hidden}</span>
+                      <span className="hidden sm:inline">{more}</span>
                     </span>
                   )}
-                </span>
-              ))}
-              {more && (
-                <span className="font-medium text-muted-foreground sm:px-1.5">
-                  <span className="sm:hidden">+{slots.length - shown.length}</span>
-                  <span className="hidden sm:inline">{more}</span>
-                </span>
+                </button>
+              );
+            })}
+            <div
+              aria-hidden
+              className={cn(
+                'pointer-events-none col-span-full row-start-1 grid auto-rows-5 grid-cols-7 content-start gap-y-0.5 pt-7.5 sm:gap-y-1 sm:pt-8.5',
+                cells.some(({ hidden }) => hidden > 0) ? 'pb-6 sm:pb-7' : 'pb-1 sm:pb-1.5',
               )}
-            </button>
-          );
-        })}
+            >
+              {bars.map((bar) => (
+                <CalendarBar key={`${bar.slot.key}:${bar.column}`} bar={bar} />
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
-      {selected && (
+      {selected?.view === 'details' && (
         <DayDetails
-          label={dateLabel(selected)}
-          slots={[...(dates.get(selected)?.values() ?? [])]}
-          onClose={() => setSelected(undefined)}
+          label={dateLabel(selected.day)}
+          slots={[...(dates.get(selected.day)?.values() ?? [])]}
+          onRecord={() => record(selected.day)}
+          onClose={close}
         />
       )}
+      {selected?.view === 'record' && <RequestDialog day={selected.day} onClose={close} />}
     </>
   );
 }

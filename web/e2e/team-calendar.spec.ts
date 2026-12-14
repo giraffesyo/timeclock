@@ -31,6 +31,113 @@ test('employees and approvers can switch to Who’s out and browse by month', as
   }
 });
 
+test('consecutive days share a bar until a gap, status change or new week, but open separately', async ({
+  me,
+  admin,
+}, testInfo) => {
+  const monday = DateTime.fromISO('2087-06-14')
+    .setLocale('en-US')
+    .plus({ months: testInfo.workerIndex })
+    .startOf('week');
+  const day = (offset: number) => monday.plus({ days: offset });
+  const request = (from: number, to: number, hours: number) =>
+    me.api.post('/time-off', {
+      from: day(from).toISODate(),
+      to: day(to).toISODate(),
+      kind: 'vacation',
+      hours,
+      weekends: true,
+    });
+  await request(0, 0, 8);
+  await request(1, 1, 4);
+  await request(3, 3, 8);
+  const { timeOff } = await request(4, 7, 8);
+  for (const item of timeOff) await admin.post(`/time-off/${item.id}/decision`, { approve: true });
+
+  const { page } = me;
+  await page.goto(`/time-off?view=calendar&month=${monday.toFormat('yyyy-MM')}`);
+  const bars = page.locator('[aria-hidden=true] .dayoff');
+  await expect(bars).toHaveCount(4);
+  await expect(bars.first().getByText('4 h')).toBeVisible();
+  const layout = () =>
+    bars.evaluateAll((elements) =>
+      elements.map((bar) => {
+        const { x, width } = bar.getBoundingClientRect();
+        const week = bar.parentElement?.getBoundingClientRect();
+        if (!week) throw new Error('Missing calendar week');
+        const column = week.width / 7;
+        return [
+          Math.round((x - week.x) / column),
+          Math.round(width / column),
+          bar.classList.contains('dayoff-pending'),
+        ];
+      }),
+    );
+  const spans = [
+    [0, 2, true],
+    [3, 1, true],
+    [4, 3, false],
+    [0, 1, false],
+  ];
+  expect(await layout()).toEqual(spans);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await layout()).toEqual(spans);
+  for (const [offset, hours] of [8, 4].entries()) {
+    const label = day(offset).toLocaleString(DateTime.DATE_HUGE);
+    await page.getByRole('button', { name: `${label}, ${me.name} (Pending)`, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: label, exact: true });
+    await expect(dialog.getByRole('listitem')).toContainText(`${hours} h`);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('right-click preselects a day and records a range without leaving the calendar', async ({ me }) => {
+  const { page } = me;
+  const from = '2086-06-10';
+  const to = '2086-06-12';
+  const url = '/time-off?view=calendar&month=2086-06';
+  await page.goto(url);
+  const cell = (day: string) => page.locator(`button:has(time[datetime="${day}"])`);
+  await cell(from).click({ button: 'right' });
+  const dialog = page.getByRole('dialog', { name: 'Record time off' });
+  await expect(dialog.getByLabel('First day')).toHaveValue(from);
+  await expect(dialog.getByLabel('Last day')).toHaveValue(from);
+  await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Vacation' }).click();
+  await dialog.getByLabel('Last day').fill(to);
+  await dialog.getByLabel('Hours per day').fill('6');
+  await dialog.getByRole('button', { name: 'Request time off' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(url);
+  await expect(cell(from)).toHaveAccessibleName(/Pending/);
+  await expect(cell(to)).toHaveAccessibleName(/Pending/);
+  await cell(to).press('Shift+F10');
+  await expect(dialog.getByLabel('First day')).toHaveValue(to);
+  await dialog.getByRole('button', { name: 'Vacation' }).click();
+  await dialog.getByRole('button', { name: 'Request time off' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Time off is already recorded');
+  await page.keyboard.press('Escape');
+  await expect(cell(to)).toBeFocused();
+});
+
+test('a manager can tap a weekend in Team to record their own time off', async ({ me, someone, manages }) => {
+  const boss = await someone('boss', { hasTouch: true, viewport: { width: 390, height: 844 } });
+  await manages(boss, me);
+  const { page } = boss;
+  const day = '2086-06-15';
+  await page.goto('/team?view=calendar&month=2086-06');
+  const cell = page.locator(`button:has(time[datetime="${day}"])`);
+  await cell.tap();
+  await page.getByRole('button', { name: 'Record time off' }).tap();
+  const dialog = page.getByRole('dialog', { name: 'Record time off' });
+  await expect(dialog.getByLabel('First day')).toHaveValue(day);
+  await expect(dialog.getByLabel('Last day')).toHaveValue(day);
+  await expect(dialog.getByRole('checkbox')).toBeChecked();
+  await dialog.getByRole('button', { name: 'Request time off' }).tap();
+  await expect(dialog).toBeHidden();
+  await expect(cell).toHaveAccessibleName(new RegExp(`${boss.name} \\(Pending\\)`));
+});
+
 test('a busy day shows company-wide absences but only the leave details each viewer may see', async ({
   me,
   someone,
