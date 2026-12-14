@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.37.1...timeclock-v0.38.0) (2026-12-14)
+
+
+### Features
+
+* span consecutive days and record time off from the calendar ([#222](https://github.com/giraffesyo/timeclock/issues/222)) ([3c2641f](https://github.com/giraffesyo/timeclock/commit/3c2641fd45997c716f6e8ef74be26e7dadba47de))
+
 ## [0.37.1](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.37.0...timeclock-v0.37.1) (2026-12-14)
 
 
