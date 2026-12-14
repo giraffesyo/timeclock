@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.1](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.37.0...timeclock-v0.37.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* clear stale time off messages after deleting a day or editing a request ([#220](https://github.com/giraffesyo/timeclock/issues/220)) ([6e3aef9](https://github.com/giraffesyo/timeclock/commit/6e3aef925d3993b2efad75c5977ba1d01a143cb2))
+
 ## [0.37.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.36.0...timeclock-v0.37.0) (2026-12-14)
 
 
