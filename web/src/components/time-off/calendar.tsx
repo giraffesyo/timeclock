@@ -1,4 +1,4 @@
-import { Avatar, avatarInitials, Modal, ModalTitle } from '@parallelworks/ui';
+import { Avatar, avatarInitials, HoverCard, Modal, ModalTitle } from '@parallelworks/ui';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@parallelworks/ui/icons';
 import { DateTime } from 'luxon';
 import { type ReactNode, useState } from 'react';
@@ -94,6 +94,30 @@ function CalendarBar({ bar }: { bar: Bar }) {
   );
 }
 
+function DayOverflow({ label, slots }: { label: string; slots: Slot[] }) {
+  const tc = useTranslations('common');
+  const hoursText = useHoursText();
+  return (
+    <div className="flex max-h-[min(22rem,var(--available-height))] w-64 max-w-[calc(100vw-1.5rem)] flex-col">
+      <div className="border-b border-border px-3 py-2 text-xs font-medium text-muted-foreground">{label}</div>
+      <ul aria-label={label} className="space-y-2 overflow-y-auto overscroll-contain px-3 py-2.5 text-sm">
+        {slots.map(({ key, name, kind, hours }) => (
+          <li key={key} className="flex items-center gap-2">
+            <Avatar name={name} decorative size="sm" className="shrink-0" />
+            <span className="min-w-0 flex-1 wrap-anywhere font-medium">{name}</span>
+            {kind === 'pending' && <Chip tone="warning">{tc('timeOffStatus.pending')}</Chip>}
+            {hours < FULL_DAY && (
+              <span className="tabular text-xs whitespace-nowrap text-muted-foreground">
+                {tc('hours', { hours: hoursText(hours) })}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function DayDetails({
   label,
   slots,
@@ -179,8 +203,15 @@ function MonthGrid({
   const tc = useTranslations('common');
   const format = useFormatter();
   const { today } = useSession();
-  const [selected, setSelected] = useState<{ day: Day; view: 'details' | 'record' }>();
+  const [selected, setSelected] = useState<{ day: Day; view: 'preview' | 'details' | 'record' }>();
   const { dates, weeks } = calendarLayout(days, holidays, timeOff, t('unnamed'));
+  const preview = (day: Day, open: boolean) => {
+    setSelected((current) => {
+      if (current && current.view !== 'preview') return current;
+      if (open) return { day, view: 'preview' };
+      return current?.day === day ? undefined : current;
+    });
+  };
   const record = (day: Day) => setSelected({ day, view: 'record' });
   const close = () => setSelected(undefined);
   const dateLabel = (day: Day) => format.dateTime(dayToDate(day), { dateStyle: 'full' });
@@ -201,15 +232,16 @@ function MonthGrid({
             className="col-span-full grid min-h-20 grid-cols-7 border-t border-border sm:min-h-28"
           >
             {cells.map(({ day, hidden, shown }, column) => {
-              const names = shown.map(({ name, kind }) =>
-                kind === 'pending' ? `${name} (${tc('timeOffStatus.pending')})` : name,
-              );
-              const more = hidden ? t('more', { count: hidden }) : '';
-              return (
+              const label = dateLabel(day);
+              const slotLabel = ({ name, kind }: Slot) =>
+                kind === 'pending' ? `${name} (${tc('timeOffStatus.pending')})` : name;
+              const more = hidden.length ? t('more', { count: hidden.length }) : '';
+              const button = (
                 <button
                   key={day}
                   type="button"
-                  aria-label={[dateLabel(day), ...names, more].filter(Boolean).join(', ')}
+                  aria-label={[label, ...shown.map(slotLabel), more].filter(Boolean).join(', ')}
+                  aria-description={more ? hidden.map(slotLabel).join(', ') : undefined}
                   aria-current={day === today ? 'date' : undefined}
                   aria-haspopup="dialog"
                   style={{ gridColumn: column + 1 }}
@@ -242,18 +274,29 @@ function MonthGrid({
                   </time>
                   {more && (
                     <span className="font-medium text-muted-foreground sm:px-1.5">
-                      <span className="sm:hidden">+{hidden}</span>
+                      <span className="sm:hidden">+{hidden.length}</span>
                       <span className="hidden sm:inline">{more}</span>
                     </span>
                   )}
                 </button>
+              );
+              if (!more) return button;
+              return (
+                <HoverCard
+                  key={day}
+                  open={selected?.view === 'preview' && selected.day === day}
+                  onOpenChange={(open) => preview(day, open)}
+                  card={<DayOverflow label={label} slots={hidden} />}
+                >
+                  {button}
+                </HoverCard>
               );
             })}
             <div
               aria-hidden
               className={cn(
                 'pointer-events-none col-span-full row-start-1 grid auto-rows-5 grid-cols-7 content-start gap-y-0.5 pt-7.5 sm:gap-y-1 sm:pt-8.5',
-                cells.some(({ hidden }) => hidden > 0) ? 'pb-6 sm:pb-7' : 'pb-1 sm:pb-1.5',
+                cells.some(({ hidden }) => hidden.length > 0) ? 'pb-6 sm:pb-7' : 'pb-1 sm:pb-1.5',
               )}
             >
               {bars.map((bar) => (

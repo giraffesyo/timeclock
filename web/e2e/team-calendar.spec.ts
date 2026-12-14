@@ -172,9 +172,33 @@ test('a busy day shows company-wide absences but only the leave details each vie
       const cell = page.getByRole('button', { name: new RegExp(`^${label},`) });
       const more = viewer === admin ? 2 : 1;
       await expect(cell).toHaveAccessibleName(new RegExp(`${me.name} \\(Pending\\).*\\+${more} more`));
+      await expect(cell).toHaveAccessibleDescription(viewer === admin ? `${cy.name}, ${dee.name} (Pending)` : cy.name);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-      await cell.click();
+
+      const preview = page.getByRole('list', { name: label, exact: true });
+      const target = viewer === admin ? cell.getByText(`+${more} more`, { exact: true }) : cell;
+      await target.hover();
+      await expect(preview.getByRole('listitem')).toHaveCount(more);
+      await expect(preview.getByText(cy.name, { exact: true })).toBeVisible();
+      await expect(preview).not.toContainText(/Sick|Vacation|8 h/);
+      if (viewer === admin) {
+        await expect(preview.getByRole('listitem').filter({ hasText: dee.name })).toContainText(/Pending.*2 h/);
+      } else {
+        await expect(preview).not.toContainText(dee.name);
+      }
+
+      if (viewer === boss) {
+        await page.mouse.move(0, 0);
+        await expect(preview).toBeHidden();
+        const previous = date.minus({ days: 1 }).toLocaleString(DateTime.DATE_HUGE);
+        await page.getByRole('button', { name: previous }).press('Tab');
+        await expect(preview).toBeVisible();
+        await page.keyboard.press('Enter');
+      } else {
+        await target.click();
+      }
       const dialog = page.getByRole('dialog', { name: label, exact: true });
+      await expect(preview).toBeHidden();
       const item = (name: string) => dialog.getByRole('listitem').filter({ hasText: name });
       await expect(item(holiday.name)).toContainText('Company holiday');
       await expect(item(me.name)).toContainText(/Pending.*Vacation.*6 h/);

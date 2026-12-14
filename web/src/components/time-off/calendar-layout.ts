@@ -69,7 +69,7 @@ export function calendarLayout(days: Day[], holidays: Holiday[], timeOff: TeamTi
         current.set(slot.key, bar);
       }
       previous = current;
-      return { day, hidden: slots.length - shown.length, shown };
+      return { day, hidden: slots.slice(shown.length), shown };
     });
     weeks.push({ cells, bars });
   }
