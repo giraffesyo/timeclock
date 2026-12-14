@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./invite-ClpcXjS6.js","./useQuery-Cx_soiOO.js","./field-C8kq4821.js","./auth-page-BeJMV8Ei.js","./nav-icons-Dp54bWsJ.js","./accounts-HJ7utOlF.js"])))=>i.map(i=>d[i]);
+import{n as e,r as t,t as n}from"./preload-helper-Cv9QDU3x.js";var r=t(`/invite`)({component:e(()=>n(()=>import(`./invite-ClpcXjS6.js`),__vite__mapDeps([0,1,2,3,4,5]),import.meta.url),`component`),validateSearch:e=>({token:typeof e.token==`string`?e.token:void 0})});export{r as t};
