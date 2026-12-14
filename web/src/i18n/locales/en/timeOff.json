@@ -1,6 +1,22 @@
 {
   "title": "Time off",
   "description": "Time off recorded here goes on your timesheet. Balances aren’t tracked here; they live in the payroll system.",
+  "calendar": {
+    "view": "Time off view",
+    "mine": "My time off",
+    "title": "Who’s out",
+    "description": "Everyone can see who’s out. Only you, your managers and admins can see your leave types and pending requests.",
+    "previous": "Previous month",
+    "next": "Next month",
+    "thisMonth": "This month",
+    "out": "Out",
+    "unnamed": "Coworker",
+    "confirmed": "Confirmed",
+    "holiday": "Company holiday",
+    "more": "+{count} more",
+    "empty": "No time off or holidays on this day.",
+    "loadFailed": "Couldn’t load the time off calendar."
+  },
   "request": {
     "title": "Record time off",
     "kind": "Type",

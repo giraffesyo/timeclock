@@ -818,6 +818,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team/time-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who's out across the workspace, with details for people whose time the caller may see */
+        get: operations["list-team-time-off"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/theme": {
         parameters: {
             query?: never;
@@ -2034,6 +2051,35 @@ export interface components {
             readonly $schema?: string;
             members: components["schemas"]["PeriodSummary"][] | null;
             period: components["schemas"]["Period"];
+        };
+        TeamTimeOff: {
+            /** Format: date */
+            day: string;
+            /**
+             * Format: double
+             * @description Without a type, the day's total up to 8 hours, which means a full day.
+             */
+            hours: number;
+            /** @description An opaque calendar key for this person in this workspace, not their directory ID. */
+            personId: string;
+            /** @description Empty when the only name available is a private email or directory ID. */
+            personName: string;
+            /**
+             * @description Approved includes time off recorded where no approval is needed.
+             * @enum {string}
+             */
+            status: "approved" | "pending";
+            /** @description Only for people whose time the caller may see. */
+            typeName?: string;
+        };
+        TeamTimeOffBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TeamTimeOffBody.json
+             */
+            readonly $schema?: string;
+            timeOff: components["schemas"]["TeamTimeOff"][];
         };
         Theme: {
             /**
@@ -4364,6 +4410,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamBodyBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "list-team-time-off": {
+        parameters: {
+            query: {
+                from: string;
+                /** @description The last day to include. At most 62 days in all. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamTimeOffBody"];
                 };
             };
             /** @description Error */

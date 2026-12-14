@@ -1,8 +1,10 @@
 import { ChevronLeftIcon, ChevronRightIcon } from '@parallelworks/ui/icons';
 import { createFileRoute } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { Button } from '@/components/button';
 import { Empty, ErrorNote, Loading, Page, Panel } from '@/components/page';
+import { CalendarPage, type CalendarSearch, CalendarSwitch, calendarSearch } from '@/components/time-off/calendar';
 import { UpcomingHolidays } from '@/components/time-off/holidays';
 import { RequestForm } from '@/components/time-off/request-form';
 import { TimeOffList } from '@/components/time-off/time-off-list';
@@ -10,7 +12,7 @@ import { type TimeOff, useTimeOff } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { addDays, decimalHours } from '@/lib/time';
 
-interface Search {
+interface Search extends CalendarSearch {
   /** The calendar year whose past time off to show; absent is this year. */
   year?: number;
 }
@@ -19,7 +21,10 @@ export const Route = createFileRoute('/time-off')({
   component: TimeOffPage,
   validateSearch: (search: Record<string, unknown>): Search => {
     const year = Number(search.year);
-    return { year: Number.isInteger(year) && year >= 1000 && year <= 9999 ? year : undefined };
+    return {
+      ...calendarSearch(search),
+      year: Number.isInteger(year) && year >= 1000 && year <= 9999 ? year : undefined,
+    };
   },
 });
 
@@ -33,6 +38,30 @@ function totals(items: TimeOff[]) {
 }
 
 function TimeOffPage() {
+  const t = useTranslations('timeOff');
+  const { view, month, year } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const views = (
+    <CalendarSwitch
+      label={t('calendar.mine')}
+      view={view}
+      onChange={(view) => navigate({ search: { year, view }, replace: true })}
+    />
+  );
+  if (view === 'calendar') {
+    return (
+      <CalendarPage
+        title={t('title')}
+        views={views}
+        month={month}
+        onChange={(month) => navigate({ search: { year, view, month }, replace: true })}
+      />
+    );
+  }
+  return <MyTimeOff views={views} />;
+}
+
+function MyTimeOff({ views }: { views: ReactNode }) {
   const t = useTranslations('timeOff');
   const tc = useTranslations('common');
   const { today } = useSession();
@@ -76,7 +105,7 @@ function TimeOffPage() {
   );
 
   return (
-    <Page title={t('title')} description={t('description')}>
+    <Page title={t('title')} description={t('description')} actions={views}>
       <div className="space-y-4">
         <RequestForm />
 

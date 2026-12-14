@@ -2422,6 +2422,72 @@
         ],
         "type": "object"
       },
+      "TeamTimeOff": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "hours": {
+            "description": "Without a type, the day's total up to 8 hours, which means a full day.",
+            "format": "double",
+            "type": "number"
+          },
+          "personId": {
+            "description": "An opaque calendar key for this person in this workspace, not their directory ID.",
+            "type": "string"
+          },
+          "personName": {
+            "description": "Empty when the only name available is a private email or directory ID.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Approved includes time off recorded where no approval is needed.",
+            "enum": [
+              "approved",
+              "pending"
+            ],
+            "type": "string"
+          },
+          "typeName": {
+            "description": "Only for people whose time the caller may see.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "personName",
+          "day",
+          "hours",
+          "status"
+        ],
+        "type": "object"
+      },
+      "TeamTimeOffBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/TeamTimeOffBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "timeOff": {
+            "items": {
+              "$ref": "#/components/schemas/TeamTimeOff"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "timeOff"
+        ],
+        "type": "object"
+      },
       "Theme": {
         "additionalProperties": false,
         "properties": {
@@ -6013,6 +6079,61 @@
         "summary": "The pay period of everyone whose time the caller may see",
         "tags": [
           "Timesheets"
+        ]
+      }
+    },
+    "/api/v1/team/time-off": {
+      "get": {
+        "operationId": "list-team-time-off",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day to include. At most 62 days in all.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "The last day to include. At most 62 days in all.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamTimeOffBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Who's out across the workspace, with details for people whose time the caller may see",
+        "tags": [
+          "Time off"
         ]
       }
     },
