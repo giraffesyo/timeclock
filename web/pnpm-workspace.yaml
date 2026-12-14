@@ -1,10 +1,16 @@
 packages:
   - 'packages/*'
-minimumReleaseAge: 1440
+minimumReleaseAge: 4320
+minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
+trustLockfile: false
+packageExtensions:
+  # The generator needs the TypeScript 5 JavaScript API; the app uses native tsc.
+  'openapi-typescript@7.13.0':
+    dependencies:
+      typescript: ^5.9.3
 overrides:
-  # Mermaid still resolves an affected sanitizer (GHSA-hrxw-jjj6-2g2j).
-  'dompurify@<3.5.0': ^3.5.1
+  'openapi-typescript@7.13.0>typescript:peer': '-'
   # KaTeX before 0.18.2 lets prototype pollution bypass its trust option
-  # (GHSA-238p-pmpm-9mq7). @streamdown/math, rehype-katex and mermaid ask for 0.16.
+  # (GHSA-238p-pmpm-9mq7). micromark-extension-math asks for 0.16.
   'katex@<0.18.2': ^0.19.1

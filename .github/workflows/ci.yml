@@ -8,6 +8,9 @@ on:
 # Every job states what it needs; nothing is granted by default.
 permissions: {}
 
+env:
+  GOTOOLCHAIN: local
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -47,6 +50,7 @@ jobs:
             dist/cli/*.zip
             dist/cli/SHA256SUMS
           retention-days: 7
+          if-no-files-found: error
           compression-level: 0 # The release archives are already compressed.
 
   go:
@@ -113,11 +117,14 @@ jobs:
           package_json_file: web/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: web/.node-version
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       # --ignore-scripts: a dependency's install script never runs with the job's access.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --no-trust-lockfile
+        working-directory: web
+      - name: Audit npm dependencies
+        run: pnpm audit --audit-level high
         working-directory: web
       - name: Verify generated API types are current
         run: make api && git diff --exit-code web/src/api
@@ -126,7 +133,7 @@ jobs:
       - run: pnpm build
         working-directory: web
       - name: The npm package builds and packs
-        run: pnpm typecheck && pnpm build && npm pack --dry-run
+        run: pnpm typecheck && pnpm build && npm pack --dry-run --ignore-scripts
         working-directory: web/packages/timeclock
 
   # The built server, with the app embedded and its production CSP, driven by
@@ -164,10 +171,10 @@ jobs:
           package_json_file: web/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: web/.node-version
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --no-trust-lockfile
         working-directory: web
       # The browsers and the system packages they need, kept between runs:
       # Ubuntu's mirror sometimes crawls, and those packages are 119 MB.

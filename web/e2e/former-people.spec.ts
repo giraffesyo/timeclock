@@ -32,7 +32,13 @@ for (const mobile of [false, true]) {
     await testInfo.attach(`Add a former employee ${device}`, { path, contentType: 'image/png' });
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByText(`${name} added as a former employee.`)).toBeVisible();
+    const toast = page.getByText(`${name} added as a former employee.`);
+    await expect(toast).toBeVisible();
+    // On mobile the notification can overlap the filter menu until it expires.
+    if (mobile) {
+      await page.mouse.move(0, 0);
+      await expect(toast).toBeHidden({ timeout: 10000 });
+    }
 
     // Inactive from the start, keyed by their email.
     const added = (await api.get('/people')).people.find((p: { id: string }) => p.id === email);

@@ -1,19 +1,19 @@
-# Build the web app. Node 26 ships without corepack, so pnpm comes from npm,
-# pinned to package.json's packageManager.
-FROM node:26.14.0-alpine AS web
+# Build the web app with the package manager pinned in package.json.
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS web
 WORKDIR /app/web
-RUN npm install -g pnpm@12.26.0
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 COPY web/packages/timeclock/package.json ./packages/timeclock/
-RUN pnpm install --frozen-lockfile
+RUN npm install --global --ignore-scripts "$(node -p 'require("./package.json").packageManager')" \
+    && pnpm install --frozen-lockfile --ignore-scripts --no-trust-lockfile
 COPY web/ ./
-RUN pnpm run build
+RUN --network=none pnpm run build
 
 # Build the server, embedding the web build (package web, //go:embed all:dist).
-FROM golang:1.27-alpine AS server
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS server
+ENV GOTOOLCHAIN=local
 WORKDIR /app
 COPY go.mod go.sum ./
-RUN go mod download
+RUN go mod download && go mod verify
 # Keep frontend sources and local build output out of the Go source layer.
 # Changes to the app enter only through its compiled assets below.
 COPY *.go ./
@@ -25,7 +25,7 @@ COPY web/*.go ./web/
 COPY --from=web /app/web/dist ./web/dist
 RUN CGO_ENABLED=0 go build -o timeclock-server ./cmd/timeclock-server
 
-FROM gcr.io/distroless/static-debian13:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=server /app/timeclock-server /timeclock-server
 ENV PORT=8080
 EXPOSE 8080
