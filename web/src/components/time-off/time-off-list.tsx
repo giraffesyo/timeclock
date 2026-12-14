@@ -18,7 +18,15 @@ const alike = (t: TimeOff) => [t.typeId, t.status, t.decidedBy ?? '', t.note, t.
  * status and notes once; each day in it keeps its own hours and can be removed
  * on its own, since each is its own record.
  */
-export function TimeOffList({ items, newestFirst }: { items: TimeOff[]; newestFirst?: boolean }) {
+export function TimeOffList({
+  items,
+  newestFirst,
+  onRemoved,
+}: {
+  items: TimeOff[];
+  newestFirst?: boolean;
+  onRemoved: (item: TimeOff) => void;
+}) {
   const t = useTranslations('timeOff.list');
   const tc = useTranslations('common');
   const label = useDayLabel();
@@ -113,6 +121,7 @@ export function TimeOffList({ items, newestFirst }: { items: TimeOff[]; newestFi
           if (!removing) return;
           try {
             await cancel.mutateAsync(removing.id);
+            onRemoved(removing);
             setRemoving(null);
           } catch {
             // Shown below from cancel.error: a day in a submitted timesheet is locked.
