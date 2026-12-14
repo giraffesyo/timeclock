@@ -1,0 +1,1 @@
+import{F as e,z as t}from"./field-C06K0jAS.js";var n=t(e(),1),r=n.createContext(null);function i(e){return n.useContext(r)}export{r as n,i as t};
