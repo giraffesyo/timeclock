@@ -6,7 +6,7 @@ import { controlClass, Field } from '@/components/field';
 import { ErrorNote, Panel } from '@/components/page';
 import { Segmented } from '@/components/segmented';
 import { employedOn } from '@/lib/employment';
-import { useHolidays, useRequestTimeOff, useTimeOffTypes } from '@/lib/queries';
+import { useHolidays, type useRequestTimeOff, useTimeOffTypes } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { addDays, type Day, daysBetween } from '@/lib/time';
 import { holidaysOn, isWeekend, MAX_REQUEST_DAYS, useDayLabel, useHoursText } from './runs';
@@ -64,14 +64,13 @@ function plan(from: string, to: string, hours: number, weekends: boolean, holida
 const SIDE_BY_SIDE = 2;
 
 /** Records time off of one of the workspace's types on a run of days, showing the total before it's sent. */
-export function RequestForm() {
+export function RequestForm({ request }: { request: ReturnType<typeof useRequestTimeOff> }) {
   const t = useTranslations('timeOff.request');
   const tc = useTranslations('common');
   const format = useFormatter();
   const hoursText = useHoursText();
   const dayLabel = useDayLabel();
   const { today, settings, person } = useSession();
-  const request = useRequestTimeOff();
   const types = useTimeOffTypes();
   const holidays = useHolidays();
   const offered = (types.data ?? []).filter((type) => !type.archived);
@@ -86,7 +85,12 @@ export function RequestForm() {
   const hours = perDay(hoursPart, minutesPart);
   const [weekends, setWeekends] = useState(false);
   const [note, setNote] = useState('');
-  const [done, setDone] = useState<{ count: number; hours: number; pending: boolean } | null>(null);
+  const recorded = request.data?.timeOff ?? [];
+  const recordedHours = recorded.reduce((sum, r) => sum + r.hours, 0);
+  const pending = recorded.some((r) => r.status === 'pending');
+  const clearResult = () => {
+    if (request.isSuccess || request.isError) request.reset();
+  };
 
   // What a company holiday pays on each day, where it pays them: only then does it pay part of the time off.
   const holidayHours = new Map<Day, number>();
@@ -117,23 +121,13 @@ export function RequestForm() {
     <Panel title={t('title')}>
       <form
         className="space-y-3"
+        onChange={clearResult}
         onSubmit={(e) => {
           e.preventDefault();
           if (!planned.ok || !typeId) return;
-          setDone(null);
           request.mutate(
             { typeId, from, to, hours, weekends, note: note.trim() || undefined },
-            {
-              onSuccess: (result) => {
-                const recorded = result.timeOff ?? [];
-                setDone({
-                  count: recorded.length,
-                  hours: recorded.reduce((sum, r) => sum + r.hours, 0),
-                  pending: recorded.some((r) => r.status === 'pending'),
-                });
-                setNote('');
-              },
-            },
+            { onSuccess: () => setNote('') },
           );
         }}
       >
@@ -145,7 +139,10 @@ export function RequestForm() {
               <Segmented<string>
                 label={t('kind')}
                 value={typeId}
-                onChange={setChosen}
+                onChange={(value) => {
+                  setChosen(value);
+                  clearResult();
+                }}
                 options={offered.map((type) => ({ value: type.id, label: type.name }))}
               />
             </div>
@@ -268,15 +265,13 @@ export function RequestForm() {
           </Button>
         </div>
         {request.isError && <ErrorNote context={t('failed')} error={request.error} />}
-        {done && !request.isPending && !request.isError && (
+        {request.isSuccess && (
           <p
             role="status"
             className="flex items-start gap-2 rounded-md bg-success-subtle px-3 py-2 text-sm text-success"
           >
             <CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            {done.pending
-              ? t('donePending', { count: done.count, total: hoursText(done.hours) })
-              : t('doneRecorded', { count: done.count, total: hoursText(done.hours) })}
+            {t(pending ? 'donePending' : 'doneRecorded', { count: recorded.length, total: hoursText(recordedHours) })}
           </p>
         )}
       </form>

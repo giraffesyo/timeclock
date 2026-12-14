@@ -89,6 +89,44 @@ test('an admin adds a Health day paid as sick time, people record it, and archiv
   expect(kept).toMatchObject({ typeName: 'Health day', kind: 'sick' });
 });
 
+test('a removed Health day can be replaced with Vacation without reloading', async ({ browser }) => {
+  const org = workspaceKey('replace-day');
+  const admin = await as(browser, 'admin@host.test', org);
+  const ada = await as(browser, 'ada@host.test', org);
+  await api(admin, 'post', '/time-off-types', { name: 'Health day', paysAs: 'sick' });
+  const { settings } = await api(ada, 'get', '/me');
+  const day = DateTime.now().setZone(settings.timezone).startOf('week').plus({ weeks: 1 }).toISODate() as string;
+
+  await ada.goto('/timeclock/time-off');
+  const type = ada.getByLabel('Type');
+  const submit = ada.getByRole('button', { name: 'Request time off' });
+  const upcoming = ada.locator('section', { has: ada.getByRole('heading', { name: 'Upcoming' }) });
+  const form = ada.locator('main form');
+  await type.selectOption({ label: 'Health day' });
+  await ada.getByLabel('First day').fill(day);
+  await ada.getByLabel('Hours per day').fill('6');
+  await submit.click();
+  await expect(upcoming.getByRole('listitem')).toContainText('Health day');
+  await expect(form.getByRole('status')).toContainText('1 day (6 h) requested');
+
+  await submit.click();
+  await expect(form.getByRole('alert')).toContainText('Time off is already recorded');
+  await upcoming.getByRole('button', { name: /^Remove / }).click();
+  await ada.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(upcoming).toContainText('No time off coming up');
+  await expect(form.getByRole('alert')).toHaveCount(0);
+
+  await type.selectOption({ label: 'Vacation' });
+  await submit.click();
+  await expect(form.getByRole('status')).toContainText('1 day (6 h) requested');
+  await expect(upcoming.getByRole('listitem')).toContainText('Vacation');
+  expect((await api(ada, 'get', `/time-off?from=${day}&to=${day}`)).timeOff).toMatchObject([
+    { typeName: 'Vacation', day, hours: 6 },
+  ]);
+  await type.selectOption({ label: 'Health day' });
+  await expect(form.getByRole('status')).toHaveCount(0);
+});
+
 for (const mobile of [false, true]) {
   const device = mobile ? 'mobile' : 'desktop';
   test(`leave paid outside the export is tracked on the timesheet but in neither PTO nor sick on ${device}`, async ({

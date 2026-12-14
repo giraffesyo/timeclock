@@ -8,7 +8,7 @@ import { CalendarPage, type CalendarSearch, CalendarSwitch, calendarSearch } fro
 import { UpcomingHolidays } from '@/components/time-off/holidays';
 import { RequestForm } from '@/components/time-off/request-form';
 import { TimeOffList } from '@/components/time-off/time-off-list';
-import { type TimeOff, useTimeOff } from '@/lib/queries';
+import { type TimeOff, useRequestTimeOff, useTimeOff } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { addDays, decimalHours } from '@/lib/time';
 
@@ -77,6 +77,12 @@ function MyTimeOff({ views }: { views: ReactNode }) {
   // year's days before today, since that's what an allowance is counted against.
   const upcoming = useTimeOff(today, addDays(today, 183));
   const yearOff = useTimeOff(`${year}-01-01`, isThisYear ? today : `${year}-12-31`);
+  const request = useRequestTimeOff();
+  const onRemoved = (item: TimeOff) => {
+    if (!request.isSuccess && !request.isError) return;
+    const { typeId, from, to } = request.variables;
+    if (item.typeId === typeId && item.day >= from && item.day <= to) request.reset();
+  };
 
   const yearItems = (yearOff.data ?? []).filter((item) => item.day < today);
   const yearTotals = totals(yearItems);
@@ -107,7 +113,7 @@ function MyTimeOff({ views }: { views: ReactNode }) {
   return (
     <Page title={t('title')} description={t('description')} actions={views}>
       <div className="space-y-4">
-        <RequestForm />
+        <RequestForm request={request} />
 
         <Panel flush title={t('list.upcoming')}>
           {upcoming.isError ? (
@@ -117,7 +123,7 @@ function MyTimeOff({ views }: { views: ReactNode }) {
           ) : upcoming.data.length === 0 ? (
             <Empty>{t('list.emptyUpcoming')}</Empty>
           ) : (
-            <TimeOffList items={upcoming.data} />
+            <TimeOffList items={upcoming.data} onRemoved={onRemoved} />
           )}
         </Panel>
 
@@ -146,7 +152,7 @@ function MyTimeOff({ views }: { views: ReactNode }) {
                   ))}
                 </dl>
               )}
-              <TimeOffList items={yearItems} newestFirst />
+              <TimeOffList items={yearItems} newestFirst onRemoved={onRemoved} />
             </>
           )}
         </Panel>
