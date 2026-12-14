@@ -113,7 +113,9 @@ function MyTimeOff({ views }: { views: ReactNode }) {
   return (
     <Page title={t('title')} description={t('description')} actions={views}>
       <div className="space-y-4">
-        <RequestForm request={request} />
+        <Panel title={t('request.title')}>
+          <RequestForm request={request} />
+        </Panel>
 
         <Panel flush title={t('list.upcoming')}>
           {upcoming.isError ? (

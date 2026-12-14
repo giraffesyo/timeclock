@@ -47,11 +47,11 @@ for (const mobile of [false, true]) {
     await page
       .getByRole('menu')
       .getByRole('menuitem', { name: /^Former employees/ })
-      .click();
+      .click({ scroll: 'none' });
     await page
       .getByRole('menu')
       .getByRole('menuitemcheckbox', { name: /^Show former employees \(\d+\)$/ })
-      .click();
+      .click({ scroll: 'none' });
     // A checkbox row leaves its menu open, and Escape closes a submenu first.
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
