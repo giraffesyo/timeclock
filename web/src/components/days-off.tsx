@@ -9,7 +9,7 @@ import type { Day } from '@/lib/time';
 import { useHoursText } from './time-off/runs';
 
 /** Hours off that make a whole day away, as a holiday pays when its admin doesn't say. */
-const FULL_DAY = 8;
+export const FULL_DAY = 8;
 
 /**
  * What takes someone away on a day: a company holiday, or their own time off.

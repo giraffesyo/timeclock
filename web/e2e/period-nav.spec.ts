@@ -1,5 +1,38 @@
 import type { Page } from '@playwright/test';
+import { DateTime } from 'luxon';
 import { expect, lastWeek, type Person, test } from './fixtures';
+
+test('Team opens on approvals and looks ahead without calling the current period late', async ({
+  me,
+  someone,
+  manages,
+}) => {
+  const boss = await someone('boss');
+  await manages(boss, me);
+  const { period } = await me.api.get('/me');
+  const day = DateTime.fromISO(period.end).plus({ days: 1 }).toISODate();
+  await me.api.post('/time-off', { from: day, to: day, kind: 'vacation', hours: 3.5, weekends: true });
+
+  const { page } = boss;
+  await page.goto('/team');
+  const approvals = page.getByRole('button', { name: 'Approvals', pressed: true });
+  const late = page.getByText(/^The previous pay period/);
+  const row = page.getByRole('row').filter({ hasText: me.name });
+  await expect(approvals).toBeVisible();
+  await expect(late).toBeVisible();
+  const next = page.getByRole('button', { name: 'Next pay period' });
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(page).toHaveURL(`/team?day=${day}`);
+  await expect(row).toContainText('3.50');
+  await expect(late).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Current period' }).click();
+  await expect(page).toHaveURL('/team');
+  await expect(late).toBeVisible();
+  await expect(row).not.toContainText('3.50');
+  await expect(approvals).toBeVisible();
+});
 
 /** The pages that step through pay periods: where each is, what it loads, and who can see it. */
 const pages = [

@@ -1,5 +1,6 @@
 {
   "title": "Team",
+  "approvals": "Approvals",
   "notApprover": "This page is for people who approve time.",
   "ownTimesheet": "Open your timesheet",
   "loadFailed": "Couldn’t load the team’s pay period.",

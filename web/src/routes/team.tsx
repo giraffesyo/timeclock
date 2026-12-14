@@ -7,6 +7,7 @@ import { Empty, ErrorNote, Loading, Page, Panel, Refreshing } from '@/components
 import { PeriodNav, usePeriod, usePeriodLabel } from '@/components/period-nav';
 import { PendingTimeOff, pendingRuns } from '@/components/team/pending-time-off';
 import { TeamTable, useTeamView } from '@/components/team/team-table';
+import { CalendarPage, type CalendarSearch, CalendarSwitch, calendarSearch } from '@/components/time-off/calendar';
 import {
   type PeriodSummary,
   type Person,
@@ -20,7 +21,8 @@ import { addDays, type Day, dayToDate } from '@/lib/time';
 
 export const Route = createFileRoute('/team')({
   component: TeamPage,
-  validateSearch: (search: Record<string, unknown>): { day?: Day } => ({
+  validateSearch: (search: Record<string, unknown>): CalendarSearch & { day?: Day } => ({
+    ...calendarSearch(search),
     day: typeof search.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.day) ? search.day : undefined,
   }),
 });
@@ -44,6 +46,8 @@ function Count({ value }: { value: number | undefined }) {
 function TeamPage() {
   const t = useTranslations('team');
   const { admin, manager } = useSession();
+  const { view, month, day } = Route.useSearch();
+  const navigate = Route.useNavigate();
   if (!admin && !manager) {
     return (
       <Page title={t('title')}>
@@ -58,10 +62,29 @@ function TeamPage() {
       </Page>
     );
   }
-  return <Approvals />;
+  const views = (
+    <CalendarSwitch
+      label={t('approvals')}
+      view={view}
+      onChange={(view) =>
+        navigate({ search: { day, view, month: view ? day?.slice(0, 7) : undefined }, replace: true })
+      }
+    />
+  );
+  if (view === 'calendar') {
+    return (
+      <CalendarPage
+        title={t('title')}
+        views={views}
+        month={month}
+        onChange={(month) => navigate({ search: { day, view, month }, replace: true })}
+      />
+    );
+  }
+  return <Approvals views={views} />;
 }
 
-function Approvals() {
+function Approvals({ views }: { views: ReactNode }) {
   const t = useTranslations('team');
   const format = useFormatter();
   const periodLabel = usePeriodLabel();
@@ -82,8 +105,8 @@ function Approvals() {
   const shown = stale ? undefined : team.data;
   const members = team.data?.members ?? [];
   const ended = period.end < today;
-  // While the shown period is still open, the one before it is where late timesheets are.
-  const previous = useTeam(addDays(period.start, -1), !ended);
+  const current = !ended && period.start <= today;
+  const previous = useTeam(addDays(period.start, -1), current);
 
   // What waits for the caller: everyone's below them, or everyone's for an admin. A manager's own waits for someone else.
   const mine = (m: PeriodSummary) => admin || m.person.id !== me.id;
@@ -108,7 +131,16 @@ function Approvals() {
   const previousMissing = missingIn(previousMembers);
 
   return (
-    <Page wide title={t('title')} actions={<PeriodNav period={period} today={today} onChange={show} />}>
+    <Page
+      wide
+      title={t('title')}
+      actions={
+        <>
+          {views}
+          <PeriodNav ahead period={period} today={today} onChange={show} />
+        </>
+      }
+    >
       <div className="space-y-4">
         <Panel>
           <div className="flex flex-wrap gap-x-10 gap-y-3">
@@ -132,7 +164,7 @@ function Approvals() {
               <Count value={shown && ended ? missingIn(members) : undefined} />
             </Stat>
           </div>
-          {previous.data && (previousWaiting > 0 || previousMissing > 0) && (
+          {current && previous.data && (previousWaiting > 0 || previousMissing > 0) && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
               <p className="text-sm">
                 {t('needs.previous', {

@@ -12,6 +12,7 @@ export type Project = Schemas['Project'];
 export type Entry = Schemas['Entry'];
 export type EntryInput = Schemas['EntryInput'];
 export type TimeOff = Schemas['TimeOff'];
+export type TeamTimeOff = Schemas['TeamTimeOff'];
 export type TimeOffTotals = Schemas['TimeOffTotals'];
 export type TimeOffInput = Schemas['TimeOffInput'];
 export type TimeOffType = Schemas['TimeOffType'];
@@ -138,6 +139,13 @@ export function useTimeOff(from: Day, to: Day, person?: string) {
     queryKey: ['time-off', person ?? '', from, to],
     queryFn: async () =>
       unwrap(await api.GET('/api/v1/time-off', { params: { query: { from, to, person } } })).timeOff ?? [],
+  });
+}
+
+export function useTeamTimeOff(from: Day, to: Day) {
+  return useQuery({
+    queryKey: ['team-time-off', from, to],
+    queryFn: async () => unwrap(await api.GET('/api/v1/team/time-off', { params: { query: { from, to } } })).timeOff,
   });
 }
 

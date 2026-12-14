@@ -608,6 +608,29 @@ func registerTimeOff(a huma.API, d Deps) {
 			return out, nil
 		})
 
+	type teamTimeOffBody struct {
+		TimeOff []clock.TeamTimeOff `json:"timeOff" nullable:"false"`
+	}
+	huma.Register(a, op(http.MethodGet, "/team/time-off", "list-team-time-off", "Who's out across the workspace, with details for people whose time the caller may see", "Time off"),
+		func(ctx context.Context, in *struct {
+			From string `query:"from" format:"date" required:"true"`
+			To   string `query:"to" format:"date" required:"true" doc:"The last day to include. At most 62 days in all."`
+		}) (*struct{ Body teamTimeOffBody }, error) {
+			actor, err := d.actor(ctx)
+			if err != nil {
+				return nil, err
+			}
+			from, to, err := rangeQuery{From: in.From, To: in.To}.dates()
+			if err != nil {
+				return nil, err
+			}
+			list, err := d.clock(ctx).TeamTimeOff(ctx, actor, from, to)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body teamTimeOffBody }{teamTimeOffBody{TimeOff: orEmpty(list)}}, nil
+		})
+
 	huma.Register(a, op(http.MethodGet, "/time-off/pending", "list-pending-time-off", "Time off waiting for the caller's decision", "Time off"),
 		func(ctx context.Context, _ *struct{}) (*timeOffListBody, error) {
 			actor, err := d.actor(ctx)
