@@ -2113,6 +2113,8 @@ export interface components {
             decidedBy?: string;
             decidedByName?: string;
             decisionNote?: string;
+            /** @description When on its day it ends, HH:MM in the person's time zone. Absent when startTime is. */
+            endTime?: string;
             /** Format: double */
             hours: number;
             id: string;
@@ -2125,6 +2127,8 @@ export interface components {
             locked: boolean;
             note: string;
             personId: string;
+            /** @description When on its day it starts, HH:MM in the person's time zone. Absent for the whole day, or hours recorded without a time. */
+            startTime?: string;
             /**
              * @description Approved with no decidedBy is recorded where no approval is needed: it counts, and no one has approved it.
              * @enum {string}
@@ -2150,13 +2154,15 @@ export interface components {
              * @example https://example.com/api/schemas/TimeOffInput.json
              */
             readonly $schema?: string;
+            /** @description When on each day it ends, HH:MM in the person's time zone, after startTime. */
+            endTime?: string;
             /** Format: date */
             from: string;
             /**
              * Format: double
-             * @description Hours off on each day. On a company holiday that pays the person, only what it doesn't pay is recorded, and a day it pays in full is left out.
+             * @description Hours off on each day. Leave it out to give startTime and endTime instead, which make it the time between them. On a company holiday that pays the person, only what it doesn't pay is recorded, and a day it pays in full is left out.
              */
-            hours: number;
+            hours?: number;
             /**
              * @description Instead of typeId: how it's paid, which records it as the first type offered that's paid that way.
              * @enum {string}
@@ -2165,6 +2171,8 @@ export interface components {
             note?: string;
             /** @description Whose time off. Defaults to the caller; a manager or admin can record it for someone else. */
             personId?: string;
+            /** @description When on each day it starts, HH:MM in the person's time zone. With endTime, in place of hours; a calendar shows it then. */
+            startTime?: string;
             /**
              * Format: date
              * @description The last day off; the same as from for one day.

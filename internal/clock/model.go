@@ -217,11 +217,15 @@ type TimeOff struct {
 	TypeID   uuid.UUID `json:"typeId"`
 	TypeName string    `json:"typeName" doc:"Its type's name, as the workspace names it."`
 	// Kind is how it is paid, its type's.
-	Kind   string  `json:"kind" enum:"vacation,sick,separate" doc:"How payroll pays it, as its type says: vacation is PTO; separate is outside the payroll export."`
-	Day    Date    `json:"day" format:"date"`
-	Hours  float64 `json:"hours"`
-	Note   string  `json:"note"`
-	Status string  `json:"status" enum:"pending,approved,rejected" doc:"Approved with no decidedBy is recorded where no approval is needed: it counts, and no one has approved it."`
+	Kind  string  `json:"kind" enum:"vacation,sick,separate" doc:"How payroll pays it, as its type says: vacation is PTO; separate is outside the payroll export."`
+	Day   Date    `json:"day" format:"date"`
+	Hours float64 `json:"hours"`
+	// StartTime and EndTime are when on the day it is taken, in the person's
+	// time zone; both empty for the whole day, or hours given without a time.
+	StartTime string `json:"startTime,omitempty" doc:"When on its day it starts, HH:MM in the person's time zone. Absent for the whole day, or hours recorded without a time."`
+	EndTime   string `json:"endTime,omitempty" doc:"When on its day it ends, HH:MM in the person's time zone. Absent when startTime is."`
+	Note      string `json:"note"`
+	Status    string `json:"status" enum:"pending,approved,rejected" doc:"Approved with no decidedBy is recorded where no approval is needed: it counts, and no one has approved it."`
 	// DecidedBy is who approved or rejected it; empty while pending, and
 	// for time off recorded where no approval is needed until someone
 	// approves it anyway.

@@ -107,6 +107,17 @@ export function useDayLabel() {
   return { day, range };
 }
 
+/** When on its day time off is taken, in words; empty when it's the whole day or hours without a time. */
+export function useTimesLabel() {
+  const format = useFormatter();
+  const t = useTranslations('common.period');
+  // A wall-clock time, read and written in UTC so no zone moves it.
+  const time = (hhmm: string) =>
+    format.dateTime(new Date(`1970-01-01T${hhmm}:00Z`), { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+  return (item: TimeOff) =>
+    item.startTime && item.endTime ? t('range', { start: time(item.startTime), end: time(item.endTime) }) : '';
+}
+
 /** Hours in a sentence: no trailing zeros, at most two places. */
 export function useHoursText() {
   const format = useFormatter();

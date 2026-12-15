@@ -90,6 +90,41 @@ func TestCalendarFeed(t *testing.T) {
 		t.Fatalf("sam requests time off: %d %s", rec.Code, rec.Body)
 	}
 
+	// Time off from one time to another, in Sam's own time zone: an afternoon
+	// shows then; a day longer than 8 hours is the whole day.
+	const samZone = "Asia/Tokyo"
+	if rec, _ := in("", "sam", http.MethodPut, api+"/me/timezone", `{"timezone":"`+samZone+`"}`); rec.Code != http.StatusOK {
+		t.Fatalf("sam sets his time zone: %d %s", rec.Code, rec.Body)
+	}
+	for _, bad := range []string{
+		`"startTime":"13:00","endTime":"12:00"`,
+		`"startTime":"13:00"`,
+		`"startTime":"13:00","endTime":"17:00","hours":8`,
+		`"startTime":"25:00","endTime":"26:00"`,
+		`"note":"no hours and no times"`,
+	} {
+		if rec, _ := in("", "sam", http.MethodPost, api+"/time-off", fmt.Sprintf(`{"kind":"vacation","from":%q,"to":%q,%s}`, day(7), day(7), bad)); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("time off with %s: %d %s", bad, rec.Code, rec.Body)
+		}
+	}
+	rec, body = in("", "sam", http.MethodPost, api+"/time-off", fmt.Sprintf(`{"kind":"vacation","from":%q,"to":%q,"startTime":"13:00","endTime":"17:30","weekends":true}`, day(7), day(7)))
+	if got, _ := body["timeOff"].([]any); rec.Code != http.StatusOK || len(got) != 1 ||
+		got[0].(map[string]any)["hours"] != 4.5 || got[0].(map[string]any)["startTime"] != "13:00" || got[0].(map[string]any)["endTime"] != "17:30" {
+		t.Fatalf("sam requests an afternoon: %d %v", rec.Code, body)
+	}
+	if rec, _ := in("", "pat", http.MethodPost, api+"/time-off/"+body["timeOff"].([]any)[0].(map[string]any)["id"].(string)+"/decision", `{"approve":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("approve: %d %s", rec.Code, rec.Body)
+	}
+	approve("sam", fmt.Sprintf(`{"kind":"vacation","from":%q,"to":%q,"startTime":"08:00","endTime":"17:00","weekends":true}`, day(8), day(8)))
+	tokyo, err := time.LoadLocation(samZone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	afternoon := func(hour, minute int) string {
+		d := time.Now().AddDate(0, 0, 7)
+		return time.Date(d.Year(), d.Month(), d.Day(), hour, minute, 0, 0, tokyo).UTC().Format("20060102T150405Z")
+	}
+
 	rec = fetch(adaFeed)
 	ics := strings.ReplaceAll(rec.Body.String(), "\r\n ", "")
 	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/calendar") {
@@ -102,6 +137,8 @@ func TestCalendarFeed(t *testing.T) {
 		"DTSTART;VALUE=DATE:" + compact(20) + "\r\nDTEND;VALUE=DATE:" + compact(23) + "\r\nSUMMARY:Vacation\r\n",
 		// Someone else's only that they're out.
 		"DTSTART;VALUE=DATE:" + compact(5) + "\r\nDTEND;VALUE=DATE:" + compact(6) + "\r\nSUMMARY:Sam Rivera out (4h)\r\n",
+		"DTSTART:" + afternoon(13, 0) + "\r\nDTEND:" + afternoon(17, 30) + "\r\nSUMMARY:Sam Rivera out\r\n",
+		"DTSTART;VALUE=DATE:" + compact(8) + "\r\nDTEND;VALUE=DATE:" + compact(9) + "\r\nSUMMARY:Sam Rivera out\r\n",
 	} {
 		if !strings.Contains(ics, want) {
 			t.Errorf("ada's feed is missing %q:\n%s", want, ics)

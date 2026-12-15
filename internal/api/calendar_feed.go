@@ -237,14 +237,42 @@ func holidayEvents(holidays []clock.Holiday, from, to clock.Date) []ical.Event {
 	return out
 }
 
-// absenceEvents is who is out, a run of days to an event. The subscriber's
-// own say their type, as the workspace names it; anyone else's only that
-// they are out, adding up their time off on a day.
+// maxTimedAbsence is the most time away on a day that shows at its times;
+// more is shown as the whole day.
+const maxTimedAbsence = 8 * time.Hour
+
+// window is a stretch of a day someone is out.
+type window struct{ start, end time.Time }
+
+// merged is windows, joined where they overlap or touch, in order.
+func merged(windows []window) []window {
+	sort.Slice(windows, func(i, j int) bool { return windows[i].start.Before(windows[j].start) })
+	var out []window
+	for _, w := range windows {
+		if n := len(out); n > 0 && !w.start.After(out[n-1].end) {
+			if w.end.After(out[n-1].end) {
+				out[n-1].end = w.end
+			}
+			continue
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+// absenceEvents is who is out. A day whose time off all has times, and
+// that's away no more than maxTimedAbsence, is an event at those times; other
+// days are the whole day, a run of days to an event. The subscriber's own say
+// their type, as the workspace names it; anyone else's only that they are
+// out, adding up their time off on a day.
 func absenceEvents(absences []clock.Absence, self string) []ical.Event {
 	type key struct{ person, kind string }
 	type out struct {
 		name, kind string
 		days       map[clock.Date]float64
+		windows    map[clock.Date][]window
+		// untimed is the days with time off that has no times.
+		untimed map[clock.Date]bool
 	}
 	byKey := map[key]*out{}
 	var keys []key
@@ -255,7 +283,7 @@ func absenceEvents(absences []clock.Absence, self string) []ical.Event {
 		}
 		o, ok := byKey[k]
 		if !ok {
-			o = &out{name: a.PersonName, days: map[clock.Date]float64{}}
+			o = &out{name: a.PersonName, days: map[clock.Date]float64{}, windows: map[clock.Date][]window{}, untimed: map[clock.Date]bool{}}
 			if k.kind != "" {
 				o.kind = a.TypeName
 			}
@@ -263,20 +291,47 @@ func absenceEvents(absences []clock.Absence, self string) []ical.Event {
 			keys = append(keys, k)
 		}
 		o.days[a.Day] = min(o.days[a.Day]+a.Hours, 24)
+		if a.Start.IsZero() {
+			o.untimed[a.Day] = true
+		} else {
+			o.windows[a.Day] = append(o.windows[a.Day], window{a.Start, a.End})
+		}
 	}
 	var events []ical.Event
 	for _, k := range keys {
 		o := byKey[k]
+		title := o.kind
+		if title == "" {
+			title = messages.T("feed.out", messages.Args{"name": o.name})
+		}
 		days := make([]clock.HolidayDay, 0, len(o.days))
 		for day, hours := range o.days {
 			days = append(days, clock.HolidayDay{Day: day, Hours: hours})
 		}
 		sort.Slice(days, func(i, j int) bool { return days[i].Day.Before(days[j].Day) })
-		title := o.kind
-		if title == "" {
-			title = messages.T("feed.out", messages.Args{"name": o.name})
+		allDay := days[:0]
+		for _, day := range days {
+			windows := merged(o.windows[day.Day])
+			var away time.Duration
+			for _, w := range windows {
+				away += w.end.Sub(w.start)
+			}
+			if o.untimed[day.Day] || away > maxTimedAbsence {
+				allDay = append(allDay, day)
+				continue
+			}
+			for _, w := range windows {
+				id := sha256.Sum256([]byte(k.person + "\x00" + k.kind + "\x00" + w.start.UTC().Format(time.RFC3339)))
+				events = append(events, ical.Event{
+					UID:     "out-" + hex.EncodeToString(id[:12]) + "@timeclock",
+					Summary: title,
+					Start:   w.start, End: w.end, Timed: true,
+				})
+			}
 		}
-		for _, run := range runs(days, func(a, b clock.HolidayDay) bool { return a.Hours == b.Hours }) {
+		// Full days read alike whatever their hours, as a day of nine hours away does.
+		full := func(d clock.HolidayDay) bool { return d.Hours >= clock.HolidayHours }
+		for _, run := range runs(allDay, func(a, b clock.HolidayDay) bool { return a.Hours == b.Hours || full(a) && full(b) }) {
 			start, end := run[0].Day, run[len(run)-1].Day
 			summary := title
 			if h := run[0].Hours; h < clock.HolidayHours {
