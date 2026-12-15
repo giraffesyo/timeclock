@@ -102,10 +102,12 @@ test('right-click preselects a day and records a range without leaving the calen
   const dialog = page.getByRole('dialog', { name: 'Record time off' });
   await expect(dialog.getByLabel('First day')).toHaveValue(from);
   await expect(dialog.getByLabel('Last day')).toHaveValue(from);
-  await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Include Saturdays and Sundays' })).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Vacation' }).click();
   await dialog.getByLabel('Last day').fill(to);
-  await dialog.getByLabel('Hours per day').fill('6');
+  await dialog.getByLabel('Start time').fill('09:00');
+  await dialog.getByLabel('End time').fill('15:00');
+  await expect(dialog.getByRole('group', { name: 'Time per day' })).toContainText('6 h');
   await dialog.getByRole('button', { name: 'Request time off' }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(url);
@@ -132,7 +134,7 @@ test('a manager can tap a weekend in Team to record their own time off', async (
   const dialog = page.getByRole('dialog', { name: 'Record time off' });
   await expect(dialog.getByLabel('First day')).toHaveValue(day);
   await expect(dialog.getByLabel('Last day')).toHaveValue(day);
-  await expect(dialog.getByRole('checkbox')).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Include Saturdays and Sundays' })).toBeChecked();
   await dialog.getByRole('button', { name: 'Request time off' }).tap();
   await expect(dialog).toBeHidden();
   await expect(cell).toHaveAccessibleName(new RegExp(`${boss.name} \\(Pending\\)`));

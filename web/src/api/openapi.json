@@ -2564,6 +2564,10 @@
           "decisionNote": {
             "type": "string"
           },
+          "endTime": {
+            "description": "When on its day it ends, HH:MM in the person's time zone. Absent when startTime is.",
+            "type": "string"
+          },
           "hours": {
             "format": "double",
             "type": "number"
@@ -2588,6 +2592,10 @@
             "type": "string"
           },
           "personId": {
+            "type": "string"
+          },
+          "startTime": {
+            "description": "When on its day it starts, HH:MM in the person's time zone. Absent for the whole day, or hours recorded without a time.",
             "type": "string"
           },
           "status": {
@@ -2660,12 +2668,17 @@
             "readOnly": true,
             "type": "string"
           },
+          "endTime": {
+            "description": "When on each day it ends, HH:MM in the person's time zone, after startTime.",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
           "from": {
             "format": "date",
             "type": "string"
           },
           "hours": {
-            "description": "Hours off on each day. On a company holiday that pays the person, only what it doesn't pay is recorded, and a day it pays in full is left out.",
+            "description": "Hours off on each day. Leave it out to give startTime and endTime instead, which make it the time between them. On a company holiday that pays the person, only what it doesn't pay is recorded, and a day it pays in full is left out.",
             "exclusiveMinimum": 0,
             "format": "double",
             "maximum": 24,
@@ -2687,6 +2700,11 @@
             "description": "Whose time off. Defaults to the caller; a manager or admin can record it for someone else.",
             "type": "string"
           },
+          "startTime": {
+            "description": "When on each day it starts, HH:MM in the person's time zone. With endTime, in place of hours; a calendar shows it then.",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
           "to": {
             "description": "The last day off; the same as from for one day.",
             "format": "date",
@@ -2703,8 +2721,7 @@
         },
         "required": [
           "from",
-          "to",
-          "hours"
+          "to"
         ],
         "type": "object"
       },

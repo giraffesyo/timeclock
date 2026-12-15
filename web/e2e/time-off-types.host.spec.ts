@@ -41,35 +41,46 @@ test('an admin adds a Health day paid as sick time, people record it, and archiv
   await expect(dialog).toHaveCount(0);
   await expect(panel.getByRole('listitem').filter({ hasText: 'Health day' })).toContainText('Paid as Sick');
 
-  // Ada chooses it from the three the workspace offers.
+  // Ada chooses it from the three the workspace offers. The form starts from one time to
+  // another; All day hides the times and records a full day without them.
   await ada.goto('/timeclock/time-off');
   await ada.getByLabel('Type').selectOption({ label: 'Health day' });
   await ada.getByLabel('First day').fill(day(1));
   await ada.getByLabel('Last day').fill(day(1));
+  const time = ada.getByRole('group', { name: 'Time per day' });
+  await expect(time.getByRole('checkbox', { name: 'All day' })).not.toBeChecked();
+  await expect(time.getByLabel('Start time')).toHaveValue('09:00');
+  await expect(time.getByLabel('End time')).toHaveValue('17:00');
+  await expect(time).toContainText('8 h');
+  await time.getByRole('checkbox', { name: 'All day' }).check();
+  await expect(time.getByLabel('Start time')).toHaveCount(0);
+  await expect(time).toContainText('8 h');
   await ada.getByRole('button', { name: 'Request time off' }).click();
   await expect(ada.getByRole('main')).toContainText('1 day (8 h) requested');
   const [health] = (await api(ada, 'get', `/time-off?from=${day(1)}&to=${day(1)}`)).timeOff;
-  expect(health).toMatchObject({ typeName: 'Health day', kind: 'sick', status: 'pending' });
+  expect(health).toMatchObject({ typeName: 'Health day', kind: 'sick', status: 'pending', hours: 8 });
+  expect(health.startTime).toBeUndefined();
 
   // Approved, payroll pays it as sick time.
   await api(admin, 'post', `/time-off/${health.id}/decision`, { approve: true });
   expect(await api(ada, 'get', `/timesheet?day=${day(1)}`)).toMatchObject({ sick: 8, vacation: 0 });
 
-  // It needn't be whole quarter hours: 25 minutes is what payroll reads as 0.42 h.
+  // Part of a day is from one time to another, which shows its hours: 25 minutes is what payroll reads as 0.42 h.
   await ada.getByLabel('Type').selectOption({ label: 'Health day' });
   await ada.getByLabel('First day').fill(day(2));
   await ada.getByLabel('Last day').fill(day(2));
-  const time = ada.getByRole('group', { name: 'Time per day' });
-  await time.getByLabel('Hours per day').fill('0');
-  await time.getByLabel('Minutes per day').fill('25');
+  await time.getByRole('checkbox', { name: 'All day' }).uncheck();
+  await time.getByLabel('Start time').fill('09:00');
+  await time.getByLabel('End time').fill('09:25');
+  await expect(time).toContainText('0.42 h');
   await expect(ada.getByRole('main')).toContainText('1 day × 0.42 h = 0.42 h of Health day');
   await ada.getByRole('button', { name: 'Request time off' }).click();
   await expect(ada.getByRole('main')).toContainText('1 day (0.42 h) requested');
   const [short] = (await api(ada, 'get', `/time-off?from=${day(2)}&to=${day(2)}`)).timeOff;
-  expect(short).toMatchObject({ typeName: 'Health day', hours: 0.42 });
-  // Minutes past the hour are refused before anything is sent.
-  await time.getByLabel('Minutes per day').fill('60');
-  await expect(ada.getByRole('main')).toContainText('Time per day is whole hours and minutes');
+  expect(short).toMatchObject({ typeName: 'Health day', hours: 0.42, startTime: '09:00', endTime: '09:25' });
+  // Time off that ends before it starts is refused before anything is sent.
+  await time.getByLabel('End time').fill('08:00');
+  await expect(ada.getByRole('main')).toContainText('Choose when the time off starts and ends');
   await expect(ada.getByRole('button', { name: 'Request time off' })).toBeDisabled();
 
   // Once used, a type keeps how it's paid.
@@ -104,7 +115,8 @@ test('a removed Health day can be replaced with Vacation without reloading', asy
   const form = ada.locator('main form');
   await type.selectOption({ label: 'Health day' });
   await ada.getByLabel('First day').fill(day);
-  await ada.getByLabel('Hours per day').fill('6');
+  await ada.getByLabel('Start time').fill('09:00');
+  await ada.getByLabel('End time').fill('15:00');
   await submit.click();
   await expect(upcoming.getByRole('listitem')).toContainText('Health day');
   await expect(form.getByRole('status')).toContainText('1 day (6 h) requested');
@@ -120,8 +132,9 @@ test('a removed Health day can be replaced with Vacation without reloading', asy
   await submit.click();
   await expect(form.getByRole('status')).toContainText('1 day (6 h) requested');
   await expect(upcoming.getByRole('listitem')).toContainText('Vacation');
+  await expect(upcoming.getByRole('listitem')).toContainText('9:00 AM – 3:00 PM');
   expect((await api(ada, 'get', `/time-off?from=${day}&to=${day}`)).timeOff).toMatchObject([
-    { typeName: 'Vacation', day, hours: 6 },
+    { typeName: 'Vacation', day, hours: 6, startTime: '09:00', endTime: '15:00' },
   ]);
   await type.selectOption({ label: 'Health day' });
   await expect(form.getByRole('status')).toHaveCount(0);

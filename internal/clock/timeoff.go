@@ -10,9 +10,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const timeOffColumns = `id, person_id, type_id, kind, day, hours::float8, note, status, decided_by, decided_at, decision_note`
+const timeOffColumns = `id, person_id, type_id, kind, day, hours::float8, start_time, end_time, note, status, decided_by, decided_at, decision_note`
 
 // timeOffLocked is whether a time_off row (aliased o) is in a submitted or
 // approved timesheet.
@@ -22,8 +23,10 @@ const timeOffLocked = `EXISTS (SELECT 1 FROM timesheets t WHERE t.workspace_id =
 func scanTimeOff(row pgx.Row) (TimeOff, error) {
 	var t TimeOff
 	var day time.Time
-	err := row.Scan(&t.ID, &t.PersonID, &t.TypeID, &t.Kind, &day, &t.Hours, &t.Note, &t.Status, &t.DecidedBy, &t.DecidedAt, &t.DecisionNote)
+	var start, end pgtype.Time
+	err := row.Scan(&t.ID, &t.PersonID, &t.TypeID, &t.Kind, &day, &t.Hours, &start, &end, &t.Note, &t.Status, &t.DecidedBy, &t.DecidedAt, &t.DecisionNote)
 	t.Day = DateFromTime(day)
+	t.StartTime, t.EndTime = formatClockTime(start), formatClockTime(end)
 	return t, err
 }
 
@@ -31,9 +34,39 @@ func scanTimeOff(row pgx.Row) (TimeOff, error) {
 func scanTimeOffListed(row pgx.CollectableRow) (TimeOff, error) {
 	var t TimeOff
 	var day time.Time
-	err := row.Scan(&t.ID, &t.PersonID, &t.TypeID, &t.Kind, &day, &t.Hours, &t.Note, &t.Status, &t.DecidedBy, &t.DecidedAt, &t.DecisionNote, &t.Locked)
+	var start, end pgtype.Time
+	err := row.Scan(&t.ID, &t.PersonID, &t.TypeID, &t.Kind, &day, &t.Hours, &start, &end, &t.Note, &t.Status, &t.DecidedBy, &t.DecidedAt, &t.DecisionNote, &t.Locked)
 	t.Day = DateFromTime(day)
+	t.StartTime, t.EndTime = formatClockTime(start), formatClockTime(end)
 	return t, err
+}
+
+// clockTimeLayout is a time of day as the API writes it.
+const clockTimeLayout = "15:04"
+
+// parseClockTime reads an HH:MM time of day.
+func parseClockTime(s string) (pgtype.Time, bool) {
+	t, err := time.Parse(clockTimeLayout, s)
+	if err != nil {
+		return pgtype.Time{}, false
+	}
+	return pgtype.Time{Microseconds: int64(t.Hour()*60+t.Minute()) * int64(time.Minute/time.Microsecond), Valid: true}, true
+}
+
+// formatClockTime writes a time of day as HH:MM, or nothing for none.
+func formatClockTime(t pgtype.Time) string {
+	if !t.Valid {
+		return ""
+	}
+	m := t.Microseconds / int64(time.Minute/time.Microsecond)
+	return fmt.Sprintf("%02d:%02d", m/60, m%60)
+}
+
+// clockTimeOn is the instant a time of day falls on d in loc.
+func clockTimeOn(d Date, t pgtype.Time, loc *time.Location) time.Time {
+	m := int(t.Microseconds / int64(time.Minute/time.Microsecond))
+	y, mo, day := d.Time().Date()
+	return time.Date(y, mo, day, m/60, m%60, 0, 0, loc)
 }
 
 // describe fills in each one's type name and who decided it, by name.
@@ -142,9 +175,39 @@ type TimeOffInput struct {
 	Kind     string    `json:"kind,omitempty" enum:"vacation,sick" doc:"Instead of typeId: how it's paid, which records it as the first type offered that's paid that way."`
 	From     Date      `json:"from" format:"date"`
 	To       Date      `json:"to" format:"date" doc:"The last day off; the same as from for one day."`
-	Hours    float64   `json:"hours" exclusiveMinimum:"0" maximum:"24" doc:"Hours off on each day. On a company holiday that pays the person, only what it doesn't pay is recorded, and a day it pays in full is left out."`
-	Weekends bool      `json:"weekends,omitempty" doc:"Include Saturdays and Sundays in the run."`
-	Note     string    `json:"note,omitempty" maxLength:"2000"`
+	Hours    float64   `json:"hours,omitempty" exclusiveMinimum:"0" maximum:"24" doc:"Hours off on each day. Leave it out to give startTime and endTime instead, which make it the time between them. On a company holiday that pays the person, only what it doesn't pay is recorded, and a day it pays in full is left out."`
+	// StartTime and EndTime are when on each day it's taken, in place of hours.
+	StartTime string `json:"startTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" doc:"When on each day it starts, HH:MM in the person's time zone. With endTime, in place of hours; a calendar shows it then."`
+	EndTime   string `json:"endTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" doc:"When on each day it ends, HH:MM in the person's time zone, after startTime."`
+	Weekends  bool   `json:"weekends,omitempty" doc:"Include Saturdays and Sundays in the run."`
+	Note      string `json:"note,omitempty" maxLength:"2000"`
+}
+
+// window is the hours a request asks for on each day: those given, or the
+// time between its start and end, which it is taken at.
+func (in TimeOffInput) window() (hours float64, start, end pgtype.Time, err error) {
+	if in.StartTime == "" && in.EndTime == "" {
+		if !(in.Hours > 0 && in.Hours <= 24) {
+			return 0, start, end, invalidField("hours", "more than 0 and at most 24, or give startTime and endTime")
+		}
+		return in.Hours, start, end, nil
+	}
+	start, ok := parseClockTime(in.StartTime)
+	if !ok {
+		return 0, start, end, invalidField("startTime", "a time of day, HH:MM, with endTime")
+	}
+	end, ok = parseClockTime(in.EndTime)
+	if !ok {
+		return 0, start, end, invalidField("endTime", "a time of day, HH:MM, with startTime")
+	}
+	if end.Microseconds <= start.Microseconds {
+		return 0, start, end, invalidField("endTime", "must be after startTime")
+	}
+	hours = math.Round(float64(end.Microseconds-start.Microseconds)/float64(time.Hour/time.Microsecond)*100) / 100
+	if in.Hours != 0 && in.Hours != hours {
+		return 0, start, end, invalidField("hours", "must be the time between startTime and endTime, or left out")
+	}
+	return hours, start, end, nil
 }
 
 // maxTimeOffDays bounds one request, so a mistyped year can't write
@@ -166,6 +229,10 @@ func (s *Service) RequestTimeOff(ctx context.Context, actor Actor, in TimeOffInp
 	}
 	if in.To.DaysSince(in.From) >= maxTimeOffDays {
 		return nil, invalidField("to", fmt.Sprintf("at most %d days in one request", maxTimeOffDays))
+	}
+	asked, start, end, err := in.window()
+	if err != nil {
+		return nil, err
 	}
 	var out []TimeOff
 	err = s.tx(ctx, p.ID, func(tx querier) error {
@@ -194,9 +261,9 @@ func (s *Service) RequestTimeOff(ctx context.Context, actor Actor, in TimeOffInp
 			if wd := d.Weekday(); !in.Weekends && (wd == time.Saturday || wd == time.Sunday) {
 				continue
 			}
-			hours := in.Hours
+			hours := asked
 			if h, ok := holidays[d]; ok && p.HolidayPay && p.Employed(d) {
-				hours = math.Round((in.Hours-h.Hours)*100) / 100
+				hours = math.Round((asked-h.Hours)*100) / 100
 				if hours <= 0 {
 					paidByHoliday = true
 					continue
@@ -205,9 +272,9 @@ func (s *Service) RequestTimeOff(ctx context.Context, actor Actor, in TimeOffInp
 			if err := dayLocked(ctx, tx, p.ID, d); err != nil {
 				return err
 			}
-			t, err := scanTimeOff(tx.QueryRow(ctx, `INSERT INTO time_off (id, workspace_id, person_id, type_id, kind, day, hours, note, status)
-				VALUES ($1, $W, $2, $3, $4, $5, $6, $7, $8) RETURNING `+timeOffColumns,
-				newID(), p.ID, typ.ID, typ.PaysAs, d.Time(), hours, strings.TrimSpace(in.Note), status))
+			t, err := scanTimeOff(tx.QueryRow(ctx, `INSERT INTO time_off (id, workspace_id, person_id, type_id, kind, day, hours, start_time, end_time, note, status)
+				VALUES ($1, $W, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING `+timeOffColumns,
+				newID(), p.ID, typ.ID, typ.PaysAs, d.Time(), hours, start, end, strings.TrimSpace(in.Note), status))
 			if isUniqueViolation(err) {
 				return ErrOverlap.Newf("%s is already recorded on %s", typ.Name, d)
 			}

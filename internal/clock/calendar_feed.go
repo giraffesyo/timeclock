@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // FeedContents is what a calendar feed lists. At least one is on.
@@ -52,6 +53,9 @@ type Absence struct {
 	TypeName   string
 	Day        Date
 	Hours      float64
+	// Start and End are when on the day they're out, in their time zone;
+	// zero for the whole day, or hours recorded without a time.
+	Start, End time.Time
 }
 
 func feedHash(token string) []byte {
@@ -144,7 +148,11 @@ func (s *Service) CalendarFeedOwner(ctx context.Context, token string) (FeedOwne
 // Absences is everyone's approved time off on the days from..to, for those
 // still active, by day.
 func (s *Service) Absences(ctx context.Context, from, to Date) ([]Absence, error) {
-	rows, err := s.pool.Query(ctx, `SELECT o.person_id, p.name, o.type_id, t.name, o.day, o.hours::float8 FROM time_off o
+	cfg, err := settings(ctx, s.pool)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT o.person_id, p.name, p.timezone, o.type_id, t.name, o.day, o.hours::float8, o.start_time, o.end_time FROM time_off o
 		JOIN people p ON p.workspace_id = o.workspace_id AND p.id = o.person_id
 		JOIN time_off_types t ON t.workspace_id = o.workspace_id AND t.id = o.type_id
 		WHERE o.workspace_id = $W AND o.status = 'approved' AND p.active AND o.day BETWEEN $1 AND $2
@@ -152,12 +160,25 @@ func (s *Service) Absences(ctx context.Context, from, to Date) ([]Absence, error
 	if err != nil {
 		return nil, fmt.Errorf("list absences: %w", err)
 	}
+	zones := map[string]*time.Location{}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Absence, error) {
 		var a Absence
+		var zone string
 		var day time.Time
-		err := row.Scan(&a.PersonID, &a.PersonName, &a.TypeID, &a.TypeName, &day, &a.Hours)
+		var start, end pgtype.Time
+		if err := row.Scan(&a.PersonID, &a.PersonName, &zone, &a.TypeID, &a.TypeName, &day, &a.Hours, &start, &end); err != nil {
+			return a, err
+		}
 		a.Day = DateFromTime(day)
-		return a, err
+		if start.Valid && end.Valid {
+			loc, ok := zones[zone]
+			if !ok {
+				loc = cfg.LocationOf(Person{Timezone: zone})
+				zones[zone] = loc
+			}
+			a.Start, a.End = clockTimeOn(a.Day, start, loc), clockTimeOn(a.Day, end, loc)
+		}
+		return a, nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list absences: %w", err)

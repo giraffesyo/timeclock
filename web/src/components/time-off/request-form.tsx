@@ -3,6 +3,7 @@ import { CheckIcon, CloseIcon } from '@parallelworks/ui/icons';
 import { useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { Button } from '@/components/button';
+import { FULL_DAY } from '@/components/days-off';
 import { controlClass, Field } from '@/components/field';
 import { ErrorNote } from '@/components/page';
 import { Segmented } from '@/components/segmented';
@@ -25,14 +26,18 @@ type Plan =
       covered: Day[];
       coveredHours: number;
     }
-  | { ok: false; reason: 'invalidDates' | 'invalidOrder' | 'invalidHours' | 'tooLong' | 'noDays' | 'paidByHolidays' };
+  | { ok: false; reason: 'invalidDates' | 'invalidOrder' | 'invalidTimes' | 'tooLong' | 'noDays' | 'paidByHolidays' };
 
-/** Whole hours and minutes, as typed, in hours to two places as the server keeps them; NaN when they aren't. */
-function perDay(hoursText: string, minutesText: string): number {
-  const h = hoursText.trim() === '' ? 0 : Number(hoursText);
-  const m = minutesText.trim() === '' ? 0 : Number(minutesText);
-  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0 || m > 59) return Number.NaN;
-  return Math.round((h + m / 60) * 100) / 100;
+/** An HH:mm time input's value as minutes after midnight; NaN when it isn't one. */
+function minutesOf(time: string): number {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : Number.NaN;
+}
+
+/** The time from start to end, in hours to two places as the server keeps them; NaN unless it ends after it starts. */
+function between(start: string, end: string): number {
+  const minutes = minutesOf(end) - minutesOf(start);
+  return minutes > 0 ? Math.round((minutes / 60) * 100) / 100 : Number.NaN;
 }
 
 /** As the server records it: a holiday that pays them already pays its hours, so a day off takes only the rest. */
@@ -41,7 +46,7 @@ function plan(from: string, to: string, hours: number, weekends: boolean, holida
   if (to < from) return { ok: false, reason: 'invalidOrder' };
   // Checked before listing the days, so a mistyped year doesn't walk centuries.
   if (to >= addDays(from, MAX_REQUEST_DAYS)) return { ok: false, reason: 'tooLong' };
-  if (!(hours > 0 && hours <= 24)) return { ok: false, reason: 'invalidHours' };
+  if (!(hours > 0 && hours <= 24)) return { ok: false, reason: 'invalidTimes' };
   const all = daysBetween(from, to);
   const asked = weekends ? all : all.filter((d) => !isWeekend(d));
   if (asked.length === 0) return { ok: false, reason: 'noDays' };
@@ -111,9 +116,11 @@ export function RequestForm({
   const typeName = offered.find((type) => type.id === typeId)?.name ?? '';
   const [from, setFrom] = useState<Day>(day ?? today);
   const [to, setTo] = useState<Day>(day ?? today);
-  const [hoursPart, setHoursPart] = useState('8');
-  const [minutesPart, setMinutesPart] = useState('0');
-  const hours = perDay(hoursPart, minutesPart);
+  // Time off is from one time to another, or a full day's hours when it's all day.
+  const [allDay, setAllDay] = useState(false);
+  const [startTime, setStartTime] = useState('09:00');
+  const [endTime, setEndTime] = useState('17:00');
+  const hours = allDay ? FULL_DAY : between(startTime, endTime);
   const [weekends, setWeekends] = useState(() => !!day && isWeekend(day));
   const [note, setNote] = useState('');
   const confirmation = (items: TimeOff[]) => {
@@ -158,7 +165,14 @@ export function RequestForm({
         e.preventDefault();
         if (!planned.ok || !typeId) return;
         request.mutate(
-          { typeId, from, to, hours, weekends, note: note.trim() || undefined },
+          {
+            typeId,
+            from,
+            to,
+            ...(allDay ? { hours } : { startTime, endTime }),
+            weekends,
+            note: note.trim() || undefined,
+          },
           {
             onSuccess: ({ timeOff }) => {
               setNote('');
@@ -171,10 +185,10 @@ export function RequestForm({
         );
       }}
     >
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {offered.length <= SIDE_BY_SIDE ? (
           // A few choices: all in view. Not a Field: its label would forward a click to the first.
-          <div className="text-sm">
+          <div className="col-span-2 text-sm sm:col-span-1">
             <span className="mb-1 block font-medium">{t('kind')}</span>
             <Segmented<string>
               label={t('kind')}
@@ -187,7 +201,7 @@ export function RequestForm({
             />
           </div>
         ) : (
-          <Field label={t('kind')}>
+          <Field label={t('kind')} className="col-span-2 sm:col-span-1">
             <select className={controlClass} value={typeId} onChange={(e) => setChosen(e.target.value)}>
               {offered.map((type) => (
                 <option key={type.id} value={type.id}>
@@ -221,41 +235,46 @@ export function RequestForm({
             onChange={(e) => setTo(e.target.value)}
           />
         </Field>
-        {/* Two fields under one name. Not a Field: its label would forward a click to the first. */}
-        <fieldset className="min-w-0 text-sm">
-          <legend className="mb-1 block font-medium">{t('time')}</legend>
-          <div className="flex items-center gap-1.5">
-            <input
-              type="number"
-              min={0}
-              max={24}
-              step={1}
-              inputMode="numeric"
-              aria-label={t('hoursPart')}
-              className={`${controlClass} tabular min-w-0`}
-              value={hoursPart}
-              onChange={(e) => setHoursPart(e.target.value)}
-            />
-            <span aria-hidden className="text-xs text-muted-foreground">
-              {t('hoursUnit')}
-            </span>
-            <input
-              type="number"
-              min={0}
-              max={59}
-              step={1}
-              inputMode="numeric"
-              aria-label={t('minutesPart')}
-              className={`${controlClass} tabular min-w-0`}
-              value={minutesPart}
-              onChange={(e) => setMinutesPart(e.target.value)}
-            />
-            <span aria-hidden className="text-xs text-muted-foreground">
-              {t('minutesUnit')}
-            </span>
-          </div>
-        </fieldset>
       </div>
+      {/* Several controls under one name. Not a Field: its label would forward a click to the first. */}
+      <fieldset className="min-w-0 text-sm">
+        <legend className="mb-1 block font-medium">{t('time')}</legend>
+        <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={allDay}
+              onChange={(e) => setAllDay(e.target.checked)}
+            />
+            {t('allDay')}
+          </label>
+          {!allDay && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="time"
+                required
+                aria-label={t('startTime')}
+                className={`${controlClass} tabular w-auto`}
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+              />
+              <span aria-hidden className="text-muted-foreground">
+                –
+              </span>
+              <input
+                type="time"
+                required
+                aria-label={t('endTime')}
+                className={`${controlClass} tabular w-auto`}
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+              />
+            </div>
+          )}
+          {hours > 0 && <span className="tabular font-medium">{tc('hours', { hours: hoursText(hours) })}</span>}
+        </div>
+      </fieldset>
       <Field label={tc('note')}>
         <input
           className={`${controlClass} w-full`}

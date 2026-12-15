@@ -8,7 +8,7 @@ import { TimeOffStatus } from '@/components/status';
 import { TOOLTIP_ID } from '@/components/tooltip';
 import { type TimeOff, useCancelTimeOff } from '@/lib/queries';
 import { decimalHours } from '@/lib/time';
-import { groupRuns, type Run, useDayLabel, useHoursText } from './runs';
+import { groupRuns, type Run, useDayLabel, useHoursText, useTimesLabel } from './runs';
 
 /** Days belong to one run when they'd read the same: type, status, who decided, and both notes. */
 const alike = (t: TimeOff) => [t.typeId, t.status, t.decidedBy ?? '', t.note, t.decisionNote ?? ''].join('\u0000');
@@ -31,6 +31,7 @@ export function TimeOffList({
   const tc = useTranslations('common');
   const label = useDayLabel();
   const hoursText = useHoursText();
+  const times = useTimesLabel();
   const cancel = useCancelTimeOff();
   const [removing, setRemoving] = useState<TimeOff | null>(null);
 
@@ -69,6 +70,7 @@ export function TimeOffList({
           <span className="text-sm">{first.typeName}</span>
           <TimeOffStatus item={first} />
           {multi && <span className="text-sm text-muted-foreground">{t('days', { count: run.days.length })}</span>}
+          {!multi && times(first) && <span className="tabular text-sm text-muted-foreground">{times(first)}</span>}
           <span className="tabular ml-auto text-sm font-medium">{tc('hours', { hours: decimalHours(run.hours) })}</span>
           {!multi && removeButton(first)}
         </div>
@@ -83,6 +85,7 @@ export function TimeOffList({
             {run.days.map((item) => (
               <li key={item.id} className="flex items-center gap-3 py-1 pr-1 pl-3 text-sm">
                 <span className="tabular min-w-0 flex-1">{label.day(item.day)}</span>
+                {times(item) && <span className="tabular text-muted-foreground">{times(item)}</span>}
                 <span className="tabular text-muted-foreground">
                   {tc('hours', { hours: decimalHours(item.hours) })}
                 </span>
