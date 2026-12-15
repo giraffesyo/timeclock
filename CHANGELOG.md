@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.38.0...timeclock-v0.39.0) (2026-12-15)
+
+
+### Features
+
+* set when time off starts and ends, and show it then in calendar feeds ([#225](https://github.com/giraffesyo/timeclock/issues/225)) ([3b65d31](https://github.com/giraffesyo/timeclock/commit/3b65d316712743d3b2cc9c4dbd39f7ee2a77f142))
+
 ## [0.38.0](https://github.com/giraffesyo/timeclock/compare/timeclock-v0.37.1...timeclock-v0.38.0) (2026-12-14)
 
 
