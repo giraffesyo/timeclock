@@ -116,8 +116,8 @@ export function RequestForm({
   const typeName = offered.find((type) => type.id === typeId)?.name ?? '';
   const [from, setFrom] = useState<Day>(day ?? today);
   const [to, setTo] = useState<Day>(day ?? today);
-  // A day off is a full day's hours; part of one is the time between when it starts and ends.
-  const [allDay, setAllDay] = useState(true);
+  // Time off is from one time to another, or a full day's hours when it's all day.
+  const [allDay, setAllDay] = useState(false);
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('17:00');
   const hours = allDay ? FULL_DAY : between(startTime, endTime);

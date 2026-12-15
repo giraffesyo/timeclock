@@ -105,7 +105,6 @@ test('right-click preselects a day and records a range without leaving the calen
   await expect(dialog.getByRole('checkbox', { name: 'Include Saturdays and Sundays' })).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Vacation' }).click();
   await dialog.getByLabel('Last day').fill(to);
-  await dialog.getByRole('checkbox', { name: 'All day' }).uncheck();
   await dialog.getByLabel('Start time').fill('09:00');
   await dialog.getByLabel('End time').fill('15:00');
   await expect(dialog.getByRole('group', { name: 'Time per day' })).toContainText('6 h');
